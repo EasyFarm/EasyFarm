@@ -26,7 +26,11 @@ namespace EasyFarm.Classes
 {
     public class PlayerMonitor
     {
+        /// <summary>A pass takes a moment, but reading from a busy game can take longer.</summary>
+        private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(10);
+
         private CancellationTokenSource _tokenSource;
+        private Task _task;
         private readonly PlayerMovementTracker _movementTracker;
 
         public PlayerMonitor(IMemoryAPI memory)
@@ -34,17 +38,27 @@ namespace EasyFarm.Classes
             _movementTracker = new PlayerMovementTracker(memory);
         }
 
-        public void Start()
+        /// <summary>
+        /// Starts monitoring once the previous run has ended.
+        /// </summary>
+        /// <returns>False when the previous run is still going, in which case nothing is started.</returns>
+        public bool Start()
         {
-            Stop();
+            if (!Stop()) return false;
             _tokenSource = new CancellationTokenSource();
             var token = _tokenSource.Token;
-            Task.Factory.StartNew(() => Monitor(token), token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            _task = Task.Factory.StartNew(() => Monitor(token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            return true;
         }
 
-        public void Stop()
+        /// <summary>
+        /// Stops monitoring and waits for it to end.
+        /// </summary>
+        /// <returns>True when it has ended, false when it did not end in time.</returns>
+        public bool Stop()
         {
             _tokenSource?.Cancel();
+            return _task == null || _task.Wait(StopTimeout);
         }
 
         private void Monitor(CancellationToken token)

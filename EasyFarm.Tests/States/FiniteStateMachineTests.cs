@@ -1,7 +1,9 @@
 using System;
 using System.Threading;
+using EasyFarm.Infrastructure;
 using EasyFarm.States;
 using EasyFarm.Tests.TestTypes;
+using EasyFarm.Tests.TestTypes.Mocks;
 using MemoryAPI;
 using Xunit;
 
@@ -66,10 +68,133 @@ namespace EasyFarm.Tests.States
 
             sut.Start();
             Assert.True(entered.Wait(5000));
-            sut.Stop();
+            Assert.True(sut.Stop());
 
-            Assert.True(interrupted.Wait(5000));
-            Assert.True(SpinWait.SpinUntil(() => !MockEliteAPI.Navigator.IsRunning, 5000));
+            // Both must already have happened when Stop returns.
+            Assert.True(interrupted.IsSet);
+            Assert.False(MockEliteAPI.Navigator.IsRunning);
+        }
+
+        [Fact]
+        public void StopWaitsForAStateThatSwallowsTheFirstInterrupt()
+        {
+            var entered = new ManualResetEventSlim();
+            var state = new FakeState(pass =>
+            {
+                MockEliteAPI.Navigator.IsRunning = true;
+                entered.Set();
+                try
+                {
+                    Thread.Sleep(Timeout.Infinite);
+                }
+                catch (ThreadInterruptedException)
+                {
+                    Thread.Sleep(Timeout.Infinite);
+                }
+            });
+            var sut = new FiniteStateMachine(MockEliteAPI.AsMemoryApi(), new[] { state });
+
+            sut.Start();
+            Assert.True(entered.Wait(5000));
+
+            Assert.True(sut.Stop());
+            Assert.False(MockEliteAPI.Navigator.IsRunning);
+        }
+
+        [Fact]
+        public void RestartWaitsForARunThatStoppedItself()
+        {
+            FiniteStateMachine sut = null;
+            var active = 0;
+            var overlapped = false;
+            var hasStoppedItself = new ManualResetEventSlim();
+            var restarted = new ManualResetEventSlim();
+            var state = new FakeState(pass =>
+            {
+                if (Interlocked.Increment(ref active) > 1) overlapped = true;
+                if (pass == 1)
+                {
+                    Assert.False(sut.Stop());
+                    hasStoppedItself.Set();
+                    Thread.Sleep(200);
+                }
+                else
+                {
+                    MockEliteAPI.Navigator.IsRunning = true;
+                    restarted.Set();
+                }
+
+                Interlocked.Decrement(ref active);
+            });
+            sut = new FiniteStateMachine(MockEliteAPI.AsMemoryApi(), new[] { state });
+
+            sut.Start();
+            Assert.True(hasStoppedItself.Wait(5000));
+            Assert.True(sut.Start());
+
+            // The old run's cleanup must not release the keys of the new one.
+            Assert.True(restarted.Wait(5000));
+            Thread.Sleep(300);
+            Assert.True(MockEliteAPI.Navigator.IsRunning);
+            Assert.False(overlapped);
+            Assert.True(sut.Stop());
+        }
+
+        [Fact]
+        public void NothingIsRestartedOrDetachedWhileAThreadIsStuck()
+        {
+            var entered = new ManualResetEventSlim();
+            var isStuck = true;
+            var state = new FakeState(pass =>
+            {
+                entered.Set();
+                while (Volatile.Read(ref isStuck)) Thread.SpinWait(1000);
+            });
+            var memory = new DisposableMemory(MockEliteAPI);
+            var sut = new FiniteStateMachine(memory, new[] { state }) { StopTimeout = TimeSpan.FromMilliseconds(600) };
+
+            try
+            {
+                sut.Start();
+                Assert.True(entered.Wait(5000));
+                Assert.False(sut.Start());
+                Assert.Equal(1, state.Passes);
+
+                Session.Close(memory, new GameEngine(memory, sut));
+                Assert.False(memory.IsDisposed);
+            }
+            finally
+            {
+                Volatile.Write(ref isStuck, false);
+            }
+
+            Assert.True(SpinWait.SpinUntil(sut.Stop, 5000));
+            Session.Close(memory, new GameEngine(memory, sut));
+            Assert.True(memory.IsDisposed);
+        }
+
+        private class DisposableMemory : MockEliteAPIAdapter, IDisposable
+        {
+            public DisposableMemory(MockEliteAPI mock) : base(mock)
+            {
+            }
+
+            public bool IsDisposed { get; private set; }
+
+            public void Dispose()
+            {
+                IsDisposed = true;
+            }
+        }
+
+        private class Session : ViewModelBase
+        {
+            public static void Close(IMemoryAPI memory, GameEngine engine)
+            {
+                FFACE = memory;
+                GameEngine = engine;
+                CloseSession();
+            }
         }
 
         private int Run(Action<int> onPass, int until)

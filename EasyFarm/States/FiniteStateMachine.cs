@@ -18,6 +18,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using EasyFarm.Classes;
@@ -41,6 +42,16 @@ namespace EasyFarm.States
         private readonly List<IState> _states = new List<IState>();
         private CancellationTokenSource _cancellation;
         private Thread _thread;
+
+        /// <summary>Guards <see cref="_isEnding"/>, so that no interrupt is sent once cleanup has begun.</summary>
+        private readonly object _interruptLock = new object();
+        private bool _isEnding;
+
+        /// <summary>
+        /// How long <see cref="Stop"/> waits. An interrupt cannot end a call into the game, which itself gives up
+        /// after five seconds, so this has to be longer.
+        /// </summary>
+        public TimeSpan StopTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
         /// <summary>
         /// Creates a state machine which runs only the given states.
@@ -82,16 +93,21 @@ namespace EasyFarm.States
             _states.Add(component);
         }
 
-        // Start and stop.
-        public void Start()
+        /// <summary>
+        /// Starts the machine once the previous run has ended.
+        /// </summary>
+        /// <returns>False when the previous run is still going, in which case nothing is started.</returns>
+        public bool Start()
         {
-            Stop();
+            if (!Stop()) return false;
             ReEnableStartState();
+            _isEnding = false;
 
             _cancellation = new CancellationTokenSource();
             var token = _cancellation.Token;
             _thread = new Thread(() => Run(token)) { IsBackground = true, Name = "EasyFarm state machine" };
             _thread.Start();
+            return true;
         }
 
         private void ReEnableStartState()
@@ -100,26 +116,83 @@ namespace EasyFarm.States
             if (startEngineState != null) startEngineState.Enabled = true;
         }
 
-        public void Stop()
+        /// <summary>
+        /// Stops the machine and waits until its thread has released the keys and ended.
+        /// </summary>
+        /// <returns>
+        /// True when the thread has ended. False when it did not end in time, or when a state stops the machine it
+        /// runs on; the game must not be detached from until a later call returns true.
+        /// </returns>
+        public bool Stop()
         {
             var thread = _thread;
-            if (thread == null) return;
+            if (thread == null) return true;
 
             _cancellation.Cancel();
 
             // A state may stop the machine itself (see DeadState). It then ends with the current pass.
-            if (thread == Thread.CurrentThread) return;
+            if (thread == Thread.CurrentThread) return false;
 
-            // Movement and casting block for seconds; do not wait for them.
-            if (!thread.Join(500)) thread.Interrupt();
+            var waited = Stopwatch.StartNew();
+            var hasEnded = thread.Join(500);
+            while (!hasEnded && waited.Elapsed < StopTimeout)
+            {
+                // Movement and casting block for seconds; do not wait for them.
+                Interrupt(thread);
+                hasEnded = thread.Join(100);
+            }
+
+            if (!hasEnded)
+            {
+                Logger.Log(new LogEntry(LoggingEventType.Warning, "FSM thread did not stop in time"));
+                return false;
+            }
+
             _thread = null;
+            return true;
+        }
+
+        private void Interrupt(Thread thread)
+        {
+            lock (_interruptLock)
+            {
+                if (!_isEnding) thread.Interrupt();
+            }
+        }
+
+        /// <summary>
+        /// Shields the cleanup from interrupts: none are sent any more, and one still pending is used up.
+        /// </summary>
+        private void BeginCleanup()
+        {
+            var isShielded = false;
+            while (!isShielded)
+            {
+                try
+                {
+                    lock (_interruptLock) _isEnding = true;
+                    Thread.Sleep(1);
+                    isShielded = true;
+                }
+                catch (ThreadInterruptedException)
+                {
+                    // Go round again.
+                }
+            }
         }
 
         private void Run(CancellationToken token)
         {
             try
             {
-                RunStateMachine(token);
+                try
+                {
+                    RunStateMachine(token);
+                }
+                finally
+                {
+                    BeginCleanup();
+                }
             }
             catch (ThreadInterruptedException ex)
             {
@@ -128,6 +201,11 @@ namespace EasyFarm.States
             catch (OperationCanceledException ex)
             {
                 Logger.Log(new LogEntry(LoggingEventType.Information, "FSM thread cancelled", ex));
+            }
+            catch (Exception ex) when (token.IsCancellationRequested)
+            {
+                // Already stopped, so there is nothing to pause.
+                Logger.Log(new LogEntry(LoggingEventType.Information, "FSM thread failed while stopping", ex));
             }
             catch (Exception ex)
             {
@@ -138,19 +216,7 @@ namespace EasyFarm.States
             }
             finally
             {
-                ReleaseKeys();
-            }
-        }
-
-        private void ReleaseKeys()
-        {
-            try
-            {
-                _fface.Navigator.Reset();
-            }
-            catch (ThreadInterruptedException)
-            {
-                // The interrupt arrived late; the character must not keep running because of it.
+                // Release the movement keys.
                 _fface.Navigator.Reset();
             }
         }

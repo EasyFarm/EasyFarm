@@ -45,10 +45,14 @@ namespace EasyFarm.States
         /// </summary>
         public bool IsWorking;
 
-        public GameEngine(IMemoryAPI fface)
+        public GameEngine(IMemoryAPI fface) : this(fface, new FiniteStateMachine(fface))
+        {
+        }
+
+        public GameEngine(IMemoryAPI fface, FiniteStateMachine stateMachine)
         {
             _fface = fface;
-            _stateMachine = new FiniteStateMachine(fface);
+            _stateMachine = stateMachine;
             _playerMonitor = new PlayerMonitor(fface);
         }
 
@@ -62,9 +66,17 @@ namespace EasyFarm.States
 
             if (isPathReachable)
             {
+                // A run that is still ending could otherwise stop the new one.
+                if (!Stop())
+                {
+                    AppServices.InformUser("Still stopping. Please try again in a moment.");
+                    return false;
+                }
+
                 IsWorking = true;
-                _stateMachine.Start();
+                // The machine may stop the engine right away, which must include the monitor.
                 _playerMonitor.Start();
+                _stateMachine.Start();
                 return true;
             }
 
@@ -73,13 +85,15 @@ namespace EasyFarm.States
         }
 
         /// <summary>
-        ///     Stop the bot from going any further
+        ///     Stop the bot from going any further and wait for its threads to end.
         /// </summary>
-        public void Stop()
+        /// <returns>True when nothing uses the game any more, false when a thread is still ending.</returns>
+        public bool Stop()
         {
             IsWorking = false;
-            _stateMachine.Stop();
-            _playerMonitor.Stop();
+            var hasMachineEnded = _stateMachine.Stop();
+            var hasMonitorEnded = _playerMonitor.Stop();
+            return hasMachineEnded && hasMonitorEnded;
         }
     }
 }

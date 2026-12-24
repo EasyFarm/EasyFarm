@@ -91,15 +91,26 @@ namespace EasyFarm.Infrastructure
         {
             if (FFACE == null) return;
 
-            if (GameEngine?.IsWorking == true) AppServices.SendPauseEvent();
-            GameEngine?.Stop();
+            var engine = GameEngine;
+            GameEngine = null;
+
+            var wasWorking = engine?.IsWorking == true;
+            var hasStopped = engine?.Stop() ?? true;
+            if (wasWorking) AppServices.SendPauseEvent();
             PathRecorder?.Stop();
             AutoSaveSettings();
 
-            (FFACE as IDisposable)?.Dispose();
+            if (hasStopped)
+            {
+                (FFACE as IDisposable)?.Dispose();
+            }
+            else
+            {
+                // Leaking the connection is harmless; taking it away from a running thread is not.
+                Logger.Log(new LogEntry(LoggingEventType.Warning, "The bot did not stop in time; the game connection stays open"));
+            }
 
             FFACE = null;
-            GameEngine = null;
             PathRecorder = null;
             _characterName = null;
         }
