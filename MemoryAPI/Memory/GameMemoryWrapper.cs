@@ -78,12 +78,10 @@ namespace MemoryAPI.Memory
         public class NavigationTools : INavigatorTools
         {
             private const double TooCloseDistance = 1.5;
-            private static readonly TimeSpan ViewModeToggleInterval = TimeSpan.FromSeconds(1);
 
             private readonly EliteAPI _api;
             private readonly EntityCache _entities;
             private readonly GameInput _input;
-            private DateTime _lastViewModeToggle;
 
             public double DistanceTolerance { get; set; } = 3;
 
@@ -98,7 +96,14 @@ namespace MemoryAPI.Memory
             {
                 var player = _api.Entity.GetLocalPlayer();
                 var heading = Helpers.HeadingTo(player.X, player.Z, position);
-                _api.Entity.SetEntityHPosition(_api.Entity.LocalPlayerIndex, heading);
+                SetHeading(heading);
+            }
+
+            private void SetHeading(float heading)
+            {
+                // Without control over the heading the character would run off in any direction.
+                if (!_api.Entity.SetEntityHPosition(_api.Entity.LocalPlayerIndex, heading))
+                    throw new GameStateUnavailableException("The character cannot be turned right now.");
             }
 
             private double DistanceTo(Position position)
@@ -170,16 +175,15 @@ namespace MemoryAPI.Memory
 
             /// <summary>
             /// Switches to first person, where "forward" follows the character's heading instead
-            /// of the camera. The current client's view mode cannot be written, so press the key
-            /// that toggles it and give the camera time to move before checking again.
+            /// of the camera.
             /// </summary>
             private void EnsureFirstPersonView()
             {
                 if ((ViewMode)_api.Player.ViewMode == ViewMode.FirstPerson) return;
-                if (DateTime.Now - _lastViewModeToggle < ViewModeToggleInterval) return;
 
-                _input.KeyPress(Keys.NUMPAD5);
-                _lastViewModeToggle = DateTime.Now;
+                _api.Player.ViewMode = (int)ViewMode.FirstPerson;
+                if ((ViewMode)_api.Player.ViewMode != ViewMode.FirstPerson)
+                    throw new GameStateUnavailableException("The view cannot be switched to first person right now.");
             }
 
             /// <summary>
@@ -243,7 +247,7 @@ namespace MemoryAPI.Memory
                 float dir = -45;
                 while (IsStuck() && attempts-- > 0)
                 {
-                    _api.Player.H += (float)(Math.PI / 180 * dir);
+                    SetHeading(_api.Player.H + (float)(Math.PI / 180 * dir));
                     _input.KeyDown(Keys.NUMPAD8);
                     Thread.Sleep(TimeSpan.FromSeconds(2));
                     _input.KeyUp(Keys.NUMPAD8);

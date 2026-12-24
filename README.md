@@ -95,8 +95,8 @@ The tests do not need the game.
 ##### Why is the program not targeting mobs correctly or not at all?
 * Try turning off the in-game auto target feature.
 
-##### Why does the view keep switching to first person?
-* EasyFarm steers in first person, where the character runs in the direction it faces. It presses numpad 5 to get there, so leave that key at its default binding.
+##### Why does the view switch to first person?
+* EasyFarm steers in first person, where the character runs in the direction it faces. It stays in first person when it stops; press numpad 5 to switch back.
 
 ##### Why are there no targets in my battlefield?
 * In some instanced wave battlefields the game does not expose monsters the way it does elsewhere, and EasyFarm cannot recognize them.

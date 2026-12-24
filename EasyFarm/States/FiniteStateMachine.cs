@@ -158,6 +158,7 @@ namespace EasyFarm.States
         private void RunStateMachine(CancellationToken token)
         {
             var failures = 0;
+            string reportedReason = null;
 
             while (true)
             {
@@ -165,9 +166,13 @@ namespace EasyFarm.States
                 {
                     RunStates(token);
                     failures = 0;
+                    reportedReason = null;
                 }
-                catch (GameStateUnavailableException)
+                catch (GameStateUnavailableException ex)
                 {
+                    if (ex.Message != reportedReason) LogViewModel.Write("Waiting: " + ex.Message);
+                    reportedReason = ex.Message;
+
                     // Zoning or logging in: stand still until the game is readable again.
                     _fface.Navigator.Reset();
                 }
