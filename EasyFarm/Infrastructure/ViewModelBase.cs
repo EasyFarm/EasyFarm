@@ -17,7 +17,6 @@
 // ///////////////////////////////////////////////////////////////////
 
 using System;
-using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EasyFarm.Classes;
 using EasyFarm.Logging;
@@ -25,6 +24,7 @@ using EasyFarm.Parsing;
 using EasyFarm.Persistence;
 using EasyFarm.States;
 using EasyFarm.UserSettings;
+using EasyFarm.ViewModels;
 using MemoryAPI;
 
 namespace EasyFarm.Infrastructure
@@ -54,10 +54,10 @@ namespace EasyFarm.Infrastructure
         public static AbilityService AbilityService { get; set; } = new AbilityService(null);
 
         /// <summary>
-        /// Name of the attached character, remembered so that its settings can still be saved
-        /// after the game has been closed.
+        /// Settings file of the attached character, remembered so that it can still be saved after the
+        /// game has been closed. Null when the character's name is unknown.
         /// </summary>
-        private static string _characterName;
+        private static CharacterProfile _profile;
 
         /// <summary>
         /// Attach to a game session, replacing the current one.
@@ -70,7 +70,6 @@ namespace EasyFarm.Infrastructure
             CloseSession();
 
             FFACE = fface;
-            _characterName = fface.Player?.Name;
 
             // Create a new game engine to control our character. 
             GameEngine = new GameEngine(FFACE);
@@ -80,6 +79,9 @@ namespace EasyFarm.Infrastructure
 
             AbilityService = new AbilityService(FFACE);
 
+            // Not before this point: closing the session saves to the profile, even if it was never loaded.
+            var name = FFACE.Player?.Name;
+            _profile = string.IsNullOrWhiteSpace(name) ? null : new CharacterProfile($"{name}.eup");
             AutoLoadSettings();
             AppServices.SendSessionChanged();
         }
@@ -98,7 +100,7 @@ namespace EasyFarm.Infrastructure
             var hasStopped = engine?.Stop() ?? true;
             if (wasWorking) AppServices.SendPauseEvent();
             PathRecorder?.Stop();
-            AutoSaveSettings();
+            _profile?.Save(Config.Instance);
 
             if (hasStopped)
             {
@@ -112,44 +114,32 @@ namespace EasyFarm.Infrastructure
 
             FFACE = null;
             PathRecorder = null;
-            _characterName = null;
-        }
-
-        private static string SettingsFileName =>
-            string.IsNullOrWhiteSpace(_characterName) ? null : $"{_characterName}.eup";
-
-        private static void AutoSaveSettings()
-        {
-            var fileName = SettingsFileName;
-            if (fileName == null) return;
-
-            try
-            {
-                new Persister().Serialize(fileName, Config.Instance);
-            }
-            catch (Exception ex)
-            {
-                Logger.Log(new LogEntry(LoggingEventType.Error, "Failed to save the character's settings", ex));
-            }
+            _profile = null;
         }
 
         private static void AutoLoadSettings()
         {
-            var fileName = SettingsFileName;
-            if (fileName == null || !File.Exists(fileName)) return;
+            if (_profile == null) return;
 
-            try
+            var previous = Config.Instance;
+            var isUsable = _profile.TryLoad(config =>
             {
-                Config.Instance = new Persister().Deserialize<Config>(fileName);
+                Config.Instance = config;
+                AppServices.SendConfigLoaded();
+            });
+
+            if (isUsable) return;
+
+            if (Config.Instance != previous)
+            {
+                Config.Instance = previous;
                 AppServices.SendConfigLoaded();
             }
-            catch (Exception ex)
-            {
-                // Closing the session writes this file again, so keep the unreadable original.
-                File.Copy(fileName, fileName + ".bad", true);
-                Logger.Log(new LogEntry(LoggingEventType.Error, "Failed to load the character's settings", ex));
-                AppServices.InformUser("Failed to load settings.");
-            }
+
+            AppServices.InformUser("Failed to load settings.");
+            LogViewModel.Write(_profile.CanSave
+                ? $"Could not read {_profile.FileName}. A copy was kept as {_profile.BackupFileName}."
+                : $"Could not read or back up {_profile.FileName}. Settings will not be saved automatically for this character.");
         }
     }
 }
