@@ -18,6 +18,12 @@ namespace EasyFarm.Classes
         private const double MinimumChange = 0.01;
         private const int PollMilliseconds = 50;
 
+        /// <summary>Percent per second. The shortest base cast time of any spell is half a second.</summary>
+        private const double MaximumSpeed = 200;
+
+        /// <summary>The bar moves once per game frame, so its speed cannot be measured over less than this.</summary>
+        private static readonly TimeSpan MinimumSampleTime = TimeSpan.FromMilliseconds(200);
+
         private static readonly TimeSpan FrozenAfter = TimeSpan.FromMilliseconds(500);
         private static readonly TimeSpan MaximumCastTime = TimeSpan.FromSeconds(60);
 
@@ -27,6 +33,8 @@ namespace EasyFarm.Classes
         private readonly Func<double> _readPercent;
         private readonly Func<TimeSpan> _clock;
         private readonly Action<int> _pause;
+
+        private Sample _start;
 
         public CastMonitor(Func<double> readPercent, Func<TimeSpan> clock = null, Action<int> pause = null)
         {
@@ -45,11 +53,17 @@ namespace EasyFarm.Classes
         public bool WaitForStart(double previous, TimeSpan timeout)
         {
             var deadline = _clock() + timeout;
+            _start = null;
 
             do
             {
-                var current = _readPercent();
-                if (current < IdlePercent && Math.Abs(current - previous) > MinimumChange) return true;
+                var current = TakeSample();
+                if (current.Percent < IdlePercent && Math.Abs(current.Percent - previous) > MinimumChange)
+                {
+                    _start = current;
+                    return true;
+                }
+
                 _pause(PollMilliseconds);
             } while (_clock() < deadline);
 
@@ -62,36 +76,29 @@ namespace EasyFarm.Classes
         /// <returns>True when the cast completed, false when it was interrupted.</returns>
         public bool WaitForEnd()
         {
-            var startTime = _clock();
-            var startPercent = _readPercent();
-            var lastTime = startTime;
-            var lastPercent = startPercent;
+            // The bar may already have ended, so start from the reading that showed the cast.
+            var start = _start ?? TakeSample();
+            var last = start;
 
-            while (_clock() - startTime < MaximumCastTime)
+            while (_clock() - start.Time < MaximumCastTime)
             {
                 _pause(PollMilliseconds);
 
-                var now = _clock();
-                var current = _readPercent();
+                var current = TakeSample();
 
-                if (current >= IdlePercent)
+                if (current.Percent >= IdlePercent)
                 {
-                    // Did the bar fill up on its own, or jump to the end?
-                    var elapsed = (lastTime - startTime).TotalSeconds;
-                    var speed = elapsed > 0 ? (lastPercent - startPercent) / elapsed : 0;
-                    var expected = lastPercent + speed * (now - lastTime).TotalSeconds;
                     Recover(TimeSpan.Zero);
-                    return expected >= IdlePercent - Tolerance;
+                    return CouldHaveFilled(start, last, current.Time);
                 }
 
-                if (Math.Abs(current - lastPercent) > MinimumChange)
+                if (Math.Abs(current.Percent - last.Percent) > MinimumChange)
                 {
-                    lastPercent = current;
-                    lastTime = now;
+                    last = current;
                 }
-                else if (now - lastTime >= FrozenAfter)
+                else if (current.Time - last.Time >= FrozenAfter)
                 {
-                    Recover(now - lastTime);
+                    Recover(current.Time - last.Time);
                     return true;
                 }
             }
@@ -99,10 +106,43 @@ namespace EasyFarm.Classes
             return false;
         }
 
+        /// <summary>
+        /// Tells a bar that filled up on its own from one that jumped to the end. Without enough readings to
+        /// measure the speed, only a jump that no spell is fast enough for counts as an interruption.
+        /// </summary>
+        private static bool CouldHaveFilled(Sample start, Sample last, TimeSpan end)
+        {
+            var measured = last.Time - start.Time;
+            var speed = measured >= MinimumSampleTime
+                ? (last.Percent - start.Percent) / measured.TotalSeconds
+                : MaximumSpeed;
+            var expected = last.Percent + speed * (end - last.Time).TotalSeconds;
+            return expected >= IdlePercent - Tolerance;
+        }
+
+        private Sample TakeSample()
+        {
+            var percent = _readPercent();
+            return new Sample(percent, _clock());
+        }
+
         private void Recover(TimeSpan alreadyWaited)
         {
             var remaining = RecoveryTime - alreadyWaited;
             if (remaining > TimeSpan.Zero) _pause((int)remaining.TotalMilliseconds);
+        }
+
+        private sealed class Sample
+        {
+            public Sample(double percent, TimeSpan time)
+            {
+                Percent = percent;
+                Time = time;
+            }
+
+            public double Percent { get; }
+
+            public TimeSpan Time { get; }
         }
     }
 }

@@ -63,12 +63,72 @@ namespace EasyFarm.Tests.Classes
             Assert.True(sut.WaitForStart(100, TimeSpan.FromMilliseconds(500)));
         }
 
-        private CastMonitor CreateSut(Func<double, double> percentAt)
+        [Fact]
+        public void CastThatEndsOnTheFirstPollCompletes()
+        {
+            // 90% when noticed, full at the next reading.
+            var sut = CreateSut(seconds => seconds < 0.05 ? 90 : 100);
+            Assert.True(sut.WaitForStart(100, TimeSpan.FromMilliseconds(500)));
+            Assert.True(sut.WaitForEnd());
+        }
+
+        [Fact]
+        public void CastThatEndsDuringADelayedPollCompletes()
+        {
+            // A two second cast noticed at 60%; the next reading comes a second late.
+            _now = TimeSpan.FromSeconds(1.2);
+            var sut = CreateSut(seconds => Math.Min(seconds * 50, 100), delay: 1000);
+            Assert.True(sut.WaitForStart(100, TimeSpan.FromMilliseconds(500)));
+            Assert.True(sut.WaitForEnd());
+        }
+
+        [Fact]
+        public void CastThatEndsBeforeWaitForEndIsJudgedFromItsStart()
+        {
+            var sut = CreateSut(seconds => seconds < 0.1 ? 5 : 100);
+            Assert.True(sut.WaitForStart(100, TimeSpan.FromMilliseconds(500)));
+            _now = TimeSpan.FromMilliseconds(100);
+            Assert.False(sut.WaitForEnd());
+        }
+
+        [Fact]
+        public void CastInterruptedOnTheFirstPollIsInterrupted()
+        {
+            var sut = CreateSut(seconds => seconds < 0.05 ? 5 : 100);
+            Assert.True(sut.WaitForStart(100, TimeSpan.FromMilliseconds(500)));
+            Assert.False(sut.WaitForEnd());
+        }
+
+        [Fact]
+        public void UnevenFirstReadingsDoNotMakeACastInterrupted()
+        {
+            // The bar moved one frame between two polls, which makes it look slower than it is.
+            var sut = CreateSut(seconds => seconds < 0.05 ? 80 : seconds < 0.1 ? 81.7 : 100, delay: 320, delayAfter: 0.05);
+            Assert.True(sut.WaitForStart(100, TimeSpan.FromMilliseconds(500)));
+            Assert.True(sut.WaitForEnd());
+        }
+
+        [Fact]
+        public void AStartIsNotReusedForTheNextCast()
+        {
+            var percent = 5.0;
+            var sut = CreateSut(_ => percent);
+            Assert.True(sut.WaitForStart(100, TimeSpan.FromMilliseconds(500)));
+            percent = 100;
+            Assert.False(sut.WaitForStart(5, TimeSpan.FromMilliseconds(500)));
+            Assert.True(sut.WaitForEnd());
+        }
+
+        /// <param name="percentAt">Bar reading at a time in seconds.</param>
+        /// <param name="delay">Extra milliseconds every pause takes, as when the computer is busy.</param>
+        /// <param name="delayAfter">Time in seconds from which pauses take longer.</param>
+        private CastMonitor CreateSut(Func<double, double> percentAt, int delay = 0, double delayAfter = 0)
         {
             return new CastMonitor(
                 () => percentAt(_now.TotalSeconds),
                 () => _now,
-                milliseconds => _now += TimeSpan.FromMilliseconds(milliseconds));
+                milliseconds => _now += TimeSpan.FromMilliseconds(
+                    milliseconds + (_now.TotalSeconds >= delayAfter ? delay : 0)));
         }
     }
 }
