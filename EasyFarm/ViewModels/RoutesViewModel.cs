@@ -15,9 +15,11 @@
 // You should have received a copy of the GNU General Public License
 // If not, see <http://www.gnu.org/licenses/>.
 // ///////////////////////////////////////////////////////////////////
+using System;
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using EasyFarm.Classes;
 using EasyFarm.Infrastructure;
 using EasyFarm.Persistence;
@@ -58,9 +60,20 @@ namespace EasyFarm.ViewModels
             OnPropertyChanged(nameof(Straight));
         }
 
-        private void PathRecorder_OnPositionAdded(Position position)
+        /// <summary>
+        ///     Provides the dispatcher that owns the route.
+        /// </summary>
+        public Func<Dispatcher> DispatcherFactory { get; set; } = () => Application.Current?.Dispatcher;
+
+        private void PathRecorder_OnPositionAdded(PathRecorder recorder, Position position)
         {
-            Application.Current.Dispatcher.Invoke(() => Route.Add(position));
+            // Not Invoke: the UI thread waits for the recorder when it stops it.
+            DispatcherFactory()?.BeginInvoke(() =>
+            {
+                // Recording may have ended, or another character's route been loaded, in the meantime.
+                if (recorder != PathRecorder || !recorder.IsRecording) return;
+                Route.Add(position);
+            });
         }
 
         public string RecordHeader

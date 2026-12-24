@@ -9,6 +9,7 @@ using Xunit;
 
 namespace EasyFarm.Tests.States
 {
+    [Collection("Session")]
     public class FiniteStateMachineTests : AbstractTestBase
     {
         [Fact]

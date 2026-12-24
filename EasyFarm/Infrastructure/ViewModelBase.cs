@@ -99,7 +99,7 @@ namespace EasyFarm.Infrastructure
             var wasWorking = engine?.IsWorking == true;
             var hasStopped = engine?.Stop() ?? true;
             if (wasWorking) AppServices.SendPauseEvent();
-            PathRecorder?.Stop();
+            hasStopped &= PathRecorder?.Stop() ?? true;
             _profile?.Save(Config.Instance);
 
             if (hasStopped)
@@ -109,7 +109,7 @@ namespace EasyFarm.Infrastructure
             else
             {
                 // Leaking the connection is harmless; taking it away from a running thread is not.
-                Logger.Log(new LogEntry(LoggingEventType.Warning, "The bot did not stop in time; the game connection stays open"));
+                Logger.Log(new LogEntry(LoggingEventType.Warning, "The bot or the route recorder did not stop in time; the game connection stays open"));
             }
 
             FFACE = null;

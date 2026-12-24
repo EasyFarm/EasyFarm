@@ -17,8 +17,9 @@
 // ///////////////////////////////////////////////////////////////////
 using MemoryAPI;
 using System;
-using System.Timers;
+using System.Threading;
 using MemoryAPI.Navigation;
+using Timer = System.Timers.Timer;
 
 namespace EasyFarm.Classes
 {
@@ -30,11 +31,13 @@ namespace EasyFarm.Classes
         /// <summary>
         /// Callback for handling position added. 
         /// </summary>
+        /// <param name="recorder">The recorder that read the position.</param>
         /// <param name="position"></param>
-        public delegate void PositionAdded(Position position);
+        public delegate void PositionAdded(PathRecorder recorder, Position position);
 
         /// <summary>
-        /// Fired when a position is recorded. 
+        /// Fired when a position is recorded, on a background thread. Handlers must not wait for the
+        /// UI thread, which may itself be waiting in <see cref="Stop"/>.
         /// </summary>
         public event PositionAdded OnPositionAdded;
 
@@ -55,6 +58,13 @@ namespace EasyFarm.Classes
         private readonly IMemoryAPI _memory;
 
         /// <summary>
+        /// Held while a position is read and reported.
+        /// </summary>
+        private readonly object _tickLock = new object();
+
+        private volatile bool _isRecording;
+
+        /// <summary>
         /// Create a new <see cref="PathRecorder"/> with saving and 
         /// loading features. 
         /// </summary>
@@ -69,7 +79,15 @@ namespace EasyFarm.Classes
         /// <summary>
         /// Whether the path recorder is recording the character's path. 
         /// </summary>
-        public bool IsRecording { get; set; }
+        public bool IsRecording
+        {
+            get { return _isRecording; }
+        }
+
+        /// <summary>
+        /// How long <see cref="Stop"/> waits for a position that is being read.
+        /// </summary>
+        public TimeSpan StopTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
         /// <summary>
         /// The recording interval. 
@@ -85,18 +103,26 @@ namespace EasyFarm.Classes
         /// </summary>
         public void Start()
         {
+            _isRecording = true;
             _recorder.Start();
-            IsRecording = true;
         }
 
         /// <summary>
-        /// Stops recording of character's path. 
+        /// Stops recording of character's path and waits for a position that is being read.
         /// </summary>
-        public void Stop()
+        /// <returns>
+        /// True when the game is no longer being read; false when a read did not end in time.
+        /// </returns>
+        public bool Stop()
         {
+            _isRecording = false;
             _recorder.Stop();
-            IsRecording = false;
-        }        
+
+            // Stopping the timer does not end a tick that has already begun.
+            if (!Monitor.TryEnter(_tickLock, StopTimeout)) return false;
+            Monitor.Exit(_tickLock);
+            return true;
+        }
 
         /// <summary>
         ///     Records a new path for the player to travel.
@@ -105,19 +131,34 @@ namespace EasyFarm.Classes
         /// <param name="e"></param>
         private void RouteRecorder_Tick(object sender, EventArgs e)
         {
-            // Add a new waypoint only when we are not standing at 
-            // our last position. 
-            var pos = _memory.Player.Position;
+            // The previous tick is still reading.
+            if (!Monitor.TryEnter(_tickLock)) return;
 
-            Position position = new Position()
+            try
             {
-                H = pos.H,
-                X = pos.X,
-                Y = pos.Y,
-                Z = pos.Z
-            };
+                // The timer can still deliver a tick after it was stopped.
+                if (!_isRecording) return;
 
-            AddNewPosition(position);
+                // Add a new waypoint only when we are not standing at 
+                // our last position. 
+                var pos = _memory.Player.Position;
+
+                Position position = new Position()
+                {
+                    H = pos.H,
+                    X = pos.X,
+                    Y = pos.Y,
+                    Z = pos.Z
+                };
+
+                if (!_isRecording) return;
+
+                AddNewPosition(position);
+            }
+            finally
+            {
+                Monitor.Exit(_tickLock);
+            }
         }
 
         public void AddNewPosition(Position position)
@@ -129,7 +170,7 @@ namespace EasyFarm.Classes
                 position.Z != _lastPosition.Z)
             {
                 // Fire positon added event. 
-                OnPositionAdded?.Invoke(position);
+                OnPositionAdded?.Invoke(this, position);
                 _lastPosition = position;
             }
         }
