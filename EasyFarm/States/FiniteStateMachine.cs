@@ -244,6 +244,7 @@ namespace EasyFarm.States
                 }
                 catch (InvalidOperationException ex) when (++failures < MaxConsecutiveFailures)
                 {
+                    _fface.Navigator.Reset();
                     Logger.Log(new LogEntry(LoggingEventType.Warning, "FSM pass failed; retrying", ex));
                 }
 
