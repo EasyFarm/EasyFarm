@@ -64,7 +64,10 @@ namespace MemoryAPI.Memory
             {
                 PartyMember.Add(i, new PartyMemberTools(eliteApi, entities, i));
             }
+        }
 
+        public override void Connect()
+        {
             StartupWarning = _chatFeed.Start();
         }
 

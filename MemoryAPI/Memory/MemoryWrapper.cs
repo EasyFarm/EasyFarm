@@ -17,6 +17,7 @@ namespace MemoryAPI.Memory
 
         /// <summary>
         /// Why commands cannot be sent to the game although it is readable; null when they can.
+        /// Set by <see cref="Connect"/>.
         /// </summary>
         public string StartupWarning { get; protected set; }
 
@@ -37,6 +38,8 @@ namespace MemoryAPI.Memory
         public IChatTools Chat { get; set; }
 
         public IResourcesTools Resource { get; set; }
+
+        public abstract void Connect();
 
         public abstract void Dispose();
     }

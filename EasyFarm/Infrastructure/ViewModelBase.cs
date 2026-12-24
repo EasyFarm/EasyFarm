@@ -71,6 +71,9 @@ namespace EasyFarm.Infrastructure
 
             FFACE = fface;
 
+            // Not earlier: closing a session of the same client would disconnect this one.
+            FFACE.Connect();
+
             // Create a new game engine to control our character. 
             GameEngine = new GameEngine(FFACE);
 

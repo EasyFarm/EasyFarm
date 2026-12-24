@@ -32,5 +32,11 @@ namespace MemoryAPI
         IWindowerTools Windower { get; set; }
         IChatTools Chat { get; set; }
         IResourcesTools Resource { get; set; }
+
+        /// <summary>
+        /// Asks the game client to send its chat here. Call it only after a previous session has been
+        /// closed: closing one disconnects whatever the same client is connected to.
+        /// </summary>
+        void Connect();
     }
 }
