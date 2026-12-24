@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 //
@@ -21,10 +21,8 @@ using EasyFarm.Infrastructure;
 using EasyFarm.Logging;
 using EasyFarm.Persistence;
 using EasyFarm.UserSettings;
-using GalaSoft.MvvmLight.Command;
-using MahApps.Metro.Controls.Dialogs;
+using CommunityToolkit.Mvvm.Input;
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using EasyFarm.Handlers;
@@ -38,9 +36,6 @@ namespace EasyFarm.ViewModels
     /// </summary>
     public class MasterViewModel : ViewModelBase
     {
-        private readonly LibraryUpdater _updater;
-        private readonly IDialogCoordinator _dialogCoordinator;
-
         /// <summary>
         ///     Saves and loads settings from file.
         /// </summary>
@@ -57,12 +52,8 @@ namespace EasyFarm.ViewModels
         public IViewModel ViewModel { get; set; }
 
         public MasterViewModel(
-            MainViewModel mainViewModel,
-            LibraryUpdater updater,
-            IDialogCoordinator dialogCoordinator)
+            MainViewModel mainViewModel)
         {
-            _updater = updater;
-            _dialogCoordinator = dialogCoordinator;
             ViewModel = mainViewModel;
 
             _settingsManager = new SettingsManager("eup", "EasyFarm User Preference");
@@ -71,29 +62,29 @@ namespace EasyFarm.ViewModels
             AppServices.RegisterEvent<Events.StatusBarEvent>(this, e => StatusBarText = e.Message);
             AppServices.RegisterEvent<Events.PauseEvent>(this, x => StopEngine());
             AppServices.RegisterEvent<Events.ResumeEvent>(this, x => StartEngine());
+            AppServices.RegisterEvent<Events.ConfigLoadedEvent>(this, x => OnPropertyChanged(nameof(MinimizeToTray)));
 
             StartCommand = new RelayCommand(Start);
             ExitCommand = new RelayCommand(Exit);
             SaveCommand = new RelayCommand(Save);
             LoadCommand = new RelayCommand(Load);
-            SelectProcessCommand = new RelayCommand(async () => await SelectProcess());
-            LoadedCommand = new RelayCommand(async () => await OnLoad());
+            SelectProcessCommand = new AsyncRelayCommand(SelectProcess);
         }
 
-        private string _mainWindowTitle;
+        private string _mainWindowTitle = "EasyFarm";
 
         public string MainWindowTitle
         {
             get { return _mainWindowTitle; }
-            set { Set(ref _mainWindowTitle, value); }
+            set { SetProperty(ref _mainWindowTitle, value); }
         }
 
-        private string _statusBarText;
+        private string _statusBarText = "";
 
         public string StatusBarText
         {
             get { return _statusBarText; }
-            set { Set(ref _statusBarText, value); }
+            set { SetProperty(ref _statusBarText, value); }
         }
 
         /// <summary>
@@ -101,8 +92,7 @@ namespace EasyFarm.ViewModels
         /// </summary>
         public bool IsWorking
         {
-            get { return GameEngine.IsWorking; }
-            set { Set(ref GameEngine.IsWorking, value); }
+            get { return GameEngine?.IsWorking ?? false; }
         }
 
         /// <summary>
@@ -111,7 +101,7 @@ namespace EasyFarm.ViewModels
         public string StartPauseHeader
         {
             get { return _startStopHeader; }
-            set { Set(ref _startStopHeader, value); }
+            set { SetProperty(ref _startStopHeader, value); }
         }
 
         public bool MinimizeToTray
@@ -119,9 +109,8 @@ namespace EasyFarm.ViewModels
             get { return Config.Instance.MinimizeToTray; }
             set
             {
-                bool instanceMinimizeToTray = false;
-                Set(ref instanceMinimizeToTray, value);
-                Config.Instance.MinimizeToTray = instanceMinimizeToTray;
+                Config.Instance.MinimizeToTray = value;
+                OnPropertyChanged();
             }
         }
 
@@ -148,12 +137,7 @@ namespace EasyFarm.ViewModels
         /// <summary>
         ///     Binding for selecting a PlayOnline process.
         /// </summary>
-        public RelayCommand SelectProcessCommand { get; set; }
-
-        /// <summary>
-        /// Invoked when the view is loaded.
-        /// </summary>
-        public RelayCommand LoadedCommand { get; }
+        public IAsyncRelayCommand SelectProcessCommand { get; set; }
 
         /// <summary>
         ///     Tells the program to start farming.
@@ -179,10 +163,10 @@ namespace EasyFarm.ViewModels
 
         private void StartEngine()
         {
+            var isStarted = GameEngine?.Start() ?? false;
+            if (!isStarted) return;
             LogViewModel.Write("Bot now running");
             AppServices.InformUser("Program running.");
-            var isStarted = GameEngine.Start();
-            if (!isStarted) return;
             StartPauseHeader = "P_ause";
         }
 
@@ -191,7 +175,7 @@ namespace EasyFarm.ViewModels
             LogViewModel.Write("Bot now paused");
             AppServices.InformUser("Program paused.");
             StartPauseHeader = "St_art";
-            GameEngine.Stop();
+            GameEngine?.Stop();
         }
 
         /// <summary>
@@ -201,7 +185,12 @@ namespace EasyFarm.ViewModels
         {
             try
             {
-                _settingsManager.TrySave(Config.Instance);
+                if (!_settingsManager.TrySave(Config.Instance))
+                {
+                    AppServices.InformUser("Failed to save settings.");
+                    return;
+                }
+
                 AppServices.InformUser("Settings have been saved.");
                 LogViewModel.Write("Settings saved");
             }
@@ -258,24 +247,6 @@ namespace EasyFarm.ViewModels
         private void Exit()
         {
             Application.Current.Shutdown();
-        }
-
-        public async Task OnLoad()
-        {
-            MainWindowTitle = "EasyFarm";
-            StatusBarText = "";
-
-            if (_updater.HasUpdate())
-            {
-                var showDialogResult = await _dialogCoordinator.ShowMessageAsync(
-                    Application.Current.MainWindow.DataContext,
-                    "Update EliteAPI",
-                    "Would you like to update EliteAPI to its newest version?",
-                    MessageDialogStyle.AffirmativeAndNegative);
-
-                if (showDialogResult == MessageDialogResult.Affirmative)
-                    _updater.Update();
-            }
         }
     }
 }

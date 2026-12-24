@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -15,7 +15,8 @@
 // You should have received a copy of the GNU General Public License
 // If not, see <http://www.gnu.org/licenses/>.
 // ///////////////////////////////////////////////////////////////////
-using EliteMMO.API;
+using System;
+using FFXI.Memory;
 using MemoryAPI.Navigation;
 
 namespace MemoryAPI
@@ -33,6 +34,15 @@ namespace MemoryAPI
             };
 
             return position;
+        }
+
+        /// <summary>
+        /// Heading, in radians, that faces <paramref name="target"/> from the given point.
+        /// The ground plane is X/Z and headings increase clockwise.
+        /// </summary>
+        public static float HeadingTo(float x, float z, Position target)
+        {
+            return (float)-Math.Atan2(target.Z - z, target.X - x);
         }
 
         public static Status ToStatus(EntityStatus status)

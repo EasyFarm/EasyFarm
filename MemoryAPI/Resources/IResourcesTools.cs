@@ -1,5 +1,5 @@
 ﻿using System;
-using EliteMMO.API;
+using FFXI.Memory;
 
 namespace MemoryAPI.Resources
 {

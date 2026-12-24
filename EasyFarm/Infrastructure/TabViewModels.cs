@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using EasyFarm.ViewModels;
-using Ninject;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace EasyFarm.Infrastructure
 {
@@ -10,11 +10,11 @@ namespace EasyFarm.Infrastructure
     {
         public IList<IViewModel> ViewModels = new List<IViewModel>();
 
-        public TabViewModels(IKernel container)
+        public TabViewModels(IServiceProvider container)
         {
             foreach (KeyValuePair<Type, int> availableTab in AvailableTabs)
             {
-                ViewModels.Add((IViewModel)container.Get(availableTab.Key));
+                ViewModels.Add((IViewModel)container.GetRequiredService(availableTab.Key));
             }
 
             ViewModels = ViewModels

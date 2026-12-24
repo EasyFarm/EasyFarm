@@ -1,5 +1,5 @@
 ﻿using EasyFarm.UserSettings;
-using EliteMMO.API;
+using FFXI.Memory;
 using MemoryAPI;
 using Xunit;
 

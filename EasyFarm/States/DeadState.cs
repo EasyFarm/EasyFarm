@@ -18,7 +18,7 @@
 
 using EasyFarm.Classes;
 using EasyFarm.UserSettings;
-using EliteMMO.API;
+using FFXI.Memory;
 using MemoryAPI;
 
 namespace EasyFarm.States

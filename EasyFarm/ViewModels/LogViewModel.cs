@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -34,7 +34,7 @@ namespace EasyFarm.ViewModels
         public ObservableCollection<string> LoggedItems
         {
             get { return LogEntries.LoggedItems; }
-            set { Set(ref LogEntries.LoggedItems, value); }
+            set { SetProperty(ref LogEntries.LoggedItems, value); }
         }
 
         public static void Write(string message)

@@ -21,7 +21,7 @@ using System.Windows.Input;
 using EasyFarm.Classes;
 using EasyFarm.Infrastructure;
 using EasyFarm.UserSettings;
-using GalaSoft.MvvmLight.Command;
+using CommunityToolkit.Mvvm.Input;
 
 namespace EasyFarm.ViewModels
 {
@@ -38,9 +38,9 @@ namespace EasyFarm.ViewModels
 
         private void RefreshViewModel()
         {
-            RaisePropertyChanged(nameof(BattleLists));
-            RaisePropertyChanged(nameof(SelectedAbility));
-            RaisePropertyChanged(nameof(SelectedList));
+            OnPropertyChanged(nameof(BattleLists));
+            OnPropertyChanged(nameof(SelectedAbility));
+            OnPropertyChanged(nameof(SelectedList));
         }
 
         public ObservableCollection<BattleList> BattleLists
@@ -49,7 +49,7 @@ namespace EasyFarm.ViewModels
             set
             {
                 var lists = (ObservableCollection<BattleList>) Config.Instance.BattleLists;
-                Set(ref lists, value);
+                SetProperty(ref lists, value);
             }
         }
 

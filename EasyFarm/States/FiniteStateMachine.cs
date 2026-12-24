@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -20,7 +20,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using System.Threading.Tasks;
 using EasyFarm.Classes;
 using EasyFarm.Logging;
 using EasyFarm.UserSettings;
@@ -31,10 +30,26 @@ namespace EasyFarm.States
 {
     public class FiniteStateMachine
     {
+        /// <summary>
+        /// How many passes in a row may fail before the machine gives up. A single failure is
+        /// normal: the user can edit a list in the UI while a state is reading it.
+        /// </summary>
+        private const int MaxConsecutiveFailures = 10;
+
         private readonly TypeCache<bool> _cache = new TypeCache<bool>();
         private readonly IMemoryAPI _fface;
         private readonly List<IState> _states = new List<IState>();
-        private CancellationTokenSource _cancellation = new CancellationTokenSource();
+        private CancellationTokenSource _cancellation;
+        private Thread _thread;
+
+        /// <summary>
+        /// Creates a state machine which runs only the given states.
+        /// </summary>
+        public FiniteStateMachine(IMemoryAPI fface, IEnumerable<IState> states)
+        {
+            _fface = fface;
+            _states.AddRange(states);
+        }
 
         public FiniteStateMachine(IMemoryAPI fface)
         {
@@ -70,8 +85,13 @@ namespace EasyFarm.States
         // Start and stop.
         public void Start()
         {
+            Stop();
             ReEnableStartState();
-            RunFiniteStateMainWithThread();
+
+            _cancellation = new CancellationTokenSource();
+            var token = _cancellation.Token;
+            _thread = new Thread(() => Run(token)) { IsBackground = true, Name = "EasyFarm state machine" };
+            _thread.Start();
         }
 
         private void ReEnableStartState()
@@ -82,99 +102,109 @@ namespace EasyFarm.States
 
         public void Stop()
         {
+            var thread = _thread;
+            if (thread == null) return;
+
             _cancellation.Cancel();
+
+            // A state may stop the machine itself (see DeadState). It then ends with the current pass.
+            if (thread == Thread.CurrentThread) return;
+
+            // Movement and casting block for seconds; do not wait for them.
+            if (!thread.Join(500)) thread.Interrupt();
+            _thread = null;
         }
 
-        private void RunFiniteStateMainWithThread()
+        private void Run(CancellationToken token)
         {
-            _cancellation = new CancellationTokenSource();
-
-            Task.Factory.StartNew(() =>
+            try
             {
-                using (_cancellation.Token.Register(StopThreadQuickly(Thread.CurrentThread)))
-                {
-                    RunStateMachineLabel:
-                    try
-                    {
-                        RunStateMachine();
-                    }
-                    catch (System.InvalidOperationException ex)
-                    {
-                        // Ignore race conditions while rapidly parsing the chat log.
-                        if (ex.Message == "Collection was modified after the enumerator was instantiated.")
-                        {
-                            TimeWaiter.Pause(250);
-                            goto RunStateMachineLabel;
-                        } else
-                        {
-                            Logger.Log(new LogEntry(LoggingEventType.Error, "FSM error", ex));
-                            LogViewModel.Write("An error has occurred: please check easyfarm.log for more information");
-                            AppServices.InformUser("An error occurred!");
-                        }
-                    }
-                    catch (ThreadInterruptedException ex)
-                    {
-                        Logger.Log(new LogEntry(LoggingEventType.Information, "FSM thread interrupted", ex));
-                    }
-                    catch (ThreadAbortException ex)
-                    {
-                        Logger.Log(new LogEntry(LoggingEventType.Information, "FSM thread aborted", ex));
-                    }
-                    catch (OperationCanceledException ex)
-                    {
-                        Logger.Log(new LogEntry(LoggingEventType.Information, "FSM thread cancelled", ex));
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Log(new LogEntry(LoggingEventType.Error, "FSM error", ex));
-                        LogViewModel.Write("An error has occurred: please check easyfarm.log for more information");
-                        AppServices.InformUser("An error occurred!");
-                    }
-                    finally
-                    {
-                        _fface.Navigator.Reset();
-                    }
-                }
-            }, _cancellation.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        }
-
-        private Action StopThreadQuickly(Thread backgroundThread)
-        {
-            return () =>
+                RunStateMachine(token);
+            }
+            catch (ThreadInterruptedException ex)
             {
-                if (!backgroundThread.Join(500)) backgroundThread.Interrupt();
-            };
+                Logger.Log(new LogEntry(LoggingEventType.Information, "FSM thread interrupted", ex));
+            }
+            catch (OperationCanceledException ex)
+            {
+                Logger.Log(new LogEntry(LoggingEventType.Information, "FSM thread cancelled", ex));
+            }
+            catch (Exception ex)
+            {
+                Logger.Log(new LogEntry(LoggingEventType.Error, "FSM error", ex));
+                AppServices.SendPauseEvent();
+                LogViewModel.Write("An error has occurred: please check the log file for more information");
+                AppServices.InformUser("An error occurred!");
+            }
+            finally
+            {
+                ReleaseKeys();
+            }
         }
 
-        private void RunStateMachine()
+        private void ReleaseKeys()
         {
+            try
+            {
+                _fface.Navigator.Reset();
+            }
+            catch (ThreadInterruptedException)
+            {
+                // The interrupt arrived late; the character must not keep running because of it.
+                _fface.Navigator.Reset();
+            }
+        }
+
+        private void RunStateMachine(CancellationToken token)
+        {
+            var failures = 0;
+
             while (true)
             {
-                // Sort the List, States may have updated Priorities.
-                _states.Sort();
-
-                // Find a State that says it needs to run.
-                foreach (var mc in _states.Where(x => x.Enabled).ToList())
+                try
                 {
-                    _cancellation.Token.ThrowIfCancellationRequested();
-
-                    var isRunnable = mc.Check();
-
-                    // Run last state's exits method.
-                    if (_cache[mc] != isRunnable)
-                    {
-                        if (isRunnable) mc.Enter();
-                        else mc.Exit();
-                        _cache[mc] = isRunnable;
-                    }
-
-                    if (isRunnable) mc.Run();
+                    RunStates(token);
+                    failures = 0;
+                }
+                catch (GameStateUnavailableException)
+                {
+                    // Zoning or logging in: stand still until the game is readable again.
+                    _fface.Navigator.Reset();
+                }
+                catch (InvalidOperationException ex) when (++failures < MaxConsecutiveFailures)
+                {
+                    Logger.Log(new LogEntry(LoggingEventType.Warning, "FSM pass failed; retrying", ex));
                 }
 
+                token.ThrowIfCancellationRequested();
                 TimeWaiter.Pause(250);
             }
 
             // ReSharper disable once FunctionNeverReturns
+        }
+
+        private void RunStates(CancellationToken token)
+        {
+            // Sort the List, States may have updated Priorities.
+            _states.Sort();
+
+            // Find a State that says it needs to run.
+            foreach (var mc in _states.Where(x => x.Enabled).ToList())
+            {
+                token.ThrowIfCancellationRequested();
+
+                var isRunnable = mc.Check();
+
+                // Run last state's exits method.
+                if (_cache[mc] != isRunnable)
+                {
+                    if (isRunnable) mc.Enter();
+                    else mc.Exit();
+                    _cache[mc] = isRunnable;
+                }
+
+                if (isRunnable) mc.Run();
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -18,7 +18,9 @@
 
 using System;
 using System.IO;
+using CommunityToolkit.Mvvm.ComponentModel;
 using EasyFarm.Classes;
+using EasyFarm.Logging;
 using EasyFarm.Parsing;
 using EasyFarm.Persistence;
 using EasyFarm.States;
@@ -27,7 +29,7 @@ using MemoryAPI;
 
 namespace EasyFarm.Infrastructure
 {
-    public class ViewModelBase : GalaSoft.MvvmLight.ViewModelBase, IViewModel
+    public class ViewModelBase : ObservableObject, IViewModel
     {
         /// <summary>
         ///     Global game engine controlling the player.
@@ -35,7 +37,7 @@ namespace EasyFarm.Infrastructure
         protected static GameEngine GameEngine { get; set; }
 
         /// <summary>
-        ///     Solo EliteApi instance for current player.
+        ///     Solo game instance for current player.
         /// </summary>
         public static IMemoryAPI FFACE { get; set; }
 
@@ -52,15 +54,23 @@ namespace EasyFarm.Infrastructure
         public static AbilityService AbilityService { get; set; } = new AbilityService(null);
 
         /// <summary>
-        /// Set up session from given EliteApi session.
+        /// Name of the attached character, remembered so that its settings can still be saved
+        /// after the game has been closed.
+        /// </summary>
+        private static string _characterName;
+
+        /// <summary>
+        /// Attach to a game session, replacing the current one.
         /// </summary>
         /// <param name="fface"></param>
         public static void SetSession(IMemoryAPI fface)
         {
             if (fface == null) return;
 
-            // Save EliteApi Write
+            CloseSession();
+
             FFACE = fface;
+            _characterName = fface.Player?.Name;
 
             // Create a new game engine to control our character. 
             GameEngine = new GameEngine(FFACE);
@@ -71,18 +81,64 @@ namespace EasyFarm.Infrastructure
             AbilityService = new AbilityService(FFACE);
 
             AutoLoadSettings();
+            AppServices.SendSessionChanged();
+        }
+
+        /// <summary>
+        /// Stop controlling the current character, save its settings and detach from the game.
+        /// </summary>
+        public static void CloseSession()
+        {
+            if (FFACE == null) return;
+
+            if (GameEngine?.IsWorking == true) AppServices.SendPauseEvent();
+            GameEngine?.Stop();
+            PathRecorder?.Stop();
+            AutoSaveSettings();
+
+            (FFACE as IDisposable)?.Dispose();
+
+            FFACE = null;
+            GameEngine = null;
+            PathRecorder = null;
+            _characterName = null;
+        }
+
+        private static string SettingsFileName =>
+            string.IsNullOrWhiteSpace(_characterName) ? null : $"{_characterName}.eup";
+
+        private static void AutoSaveSettings()
+        {
+            var fileName = SettingsFileName;
+            if (fileName == null) return;
+
+            try
+            {
+                new Persister().Serialize(fileName, Config.Instance);
+            }
+            catch (Exception ex)
+            {
+                Logger.Log(new LogEntry(LoggingEventType.Error, "Failed to save the character's settings", ex));
+            }
         }
 
         private static void AutoLoadSettings()
         {
-            var persister = new Persister();
-            var characterName = FFACE?.Player?.Name;
-            var fileName = $"{characterName}.eup";
-            if (String.IsNullOrWhiteSpace(fileName)) return;
-            if (!File.Exists(fileName)) return;
-            var config = persister.Deserialize<Config>(fileName);
-            Config.Instance = config;
-            AppServices.SendConfigLoaded();
+            var fileName = SettingsFileName;
+            if (fileName == null || !File.Exists(fileName)) return;
+
+            try
+            {
+                Config.Instance = new Persister().Deserialize<Config>(fileName);
+                AppServices.SendConfigLoaded();
+            }
+            catch (Exception ex)
+            {
+                // Closing the session writes this file again, so keep the unreadable original.
+                File.Copy(fileName, fileName + ".bad", true);
+                Logger.Log(new LogEntry(LoggingEventType.Error, "Failed to load the character's settings", ex));
+                AppServices.InformUser("Failed to load settings.");
+            }
         }
     }
 }

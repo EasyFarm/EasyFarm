@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="EasyFarm/EasyFarm.csproj" />
+  <Project Path="MemoryAPI/MemoryAPI.csproj" />
+  <Project Path="EasyFarm.Tests/EasyFarm.Tests.csproj" />
+  <Project Path="../FFXI.Memory/FFXI.Memory.csproj" />
+</Solution>

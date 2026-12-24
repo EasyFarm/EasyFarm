@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using EasyFarm.Parsing;
-using EliteMMO.API;
+using FFXI.Memory;
 using Xunit;
-using TargetType = EliteMMO.API.TargetType;
+using TargetType = FFXI.Memory.TargetType;
 
 namespace EasyFarm.Tests.Parsing
 {
@@ -97,7 +97,6 @@ namespace EasyFarm.Tests.Parsing
         [InlineData(TargetType.AllianceMember, EasyFarm.Parsing.TargetType.Ally)]
         [InlineData(TargetType.Npc, EasyFarm.Parsing.TargetType.Npc)]
         [InlineData(TargetType.Enemy, EasyFarm.Parsing.TargetType.Enemy)]
-        [InlineData(TargetType.None, EasyFarm.Parsing.TargetType.Unknown)]
         public void Map_Targets(TargetType inputTargetType, EasyFarm.Parsing.TargetType expectedTargetType)
         {
             // Setup fixture
@@ -111,10 +110,10 @@ namespace EasyFarm.Tests.Parsing
         }
 
         [Theory]
-        [InlineData(TargetType.Unknown, 64)]
-        [InlineData(TargetType.CorpseOnly, 128)]
-        [InlineData(TargetType.Corpse, 157)]
-        [InlineData(TargetType.Self | TargetType.Player, 3)]
+        [InlineData(TargetType.Unknown, (EasyFarm.Parsing.TargetType)64)]
+        [InlineData(TargetType.CorpseOnly, (EasyFarm.Parsing.TargetType)128)]
+        [InlineData(TargetType.Corpse, (EasyFarm.Parsing.TargetType)157)]
+        [InlineData(TargetType.Self | TargetType.Player, (EasyFarm.Parsing.TargetType)3)]
         public void Map_TargetType_UnmappedValues(TargetType inputTargetType, EasyFarm.Parsing.TargetType expectedTargetType)
         {
             // Setup fixture

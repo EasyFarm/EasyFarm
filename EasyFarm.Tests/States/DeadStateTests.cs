@@ -6,7 +6,7 @@ using EasyFarm.States;
 using EasyFarm.Tests.TestTypes;
 using EasyFarm.Tests.TestTypes.Mocks;
 using EasyFarm.UserSettings;
-using EliteMMO.API;
+using FFXI.Memory;
 using MemoryAPI;
 using Xunit;
 

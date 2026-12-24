@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -33,6 +33,11 @@ namespace EasyFarm.Infrastructure
         {
             public string Message { get; set; }
         }
+
+        /// <summary>
+        /// The user attached to a (different) character.
+        /// </summary>
+        public class SessionChangedEvent { }
 
         public class ConfigLoadedEvent
         {

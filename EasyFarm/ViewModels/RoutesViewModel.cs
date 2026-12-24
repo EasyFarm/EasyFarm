@@ -23,7 +23,7 @@ using EasyFarm.Infrastructure;
 using EasyFarm.Persistence;
 using EasyFarm.States;
 using EasyFarm.UserSettings;
-using GalaSoft.MvvmLight.Command;
+using CommunityToolkit.Mvvm.Input;
 using MemoryAPI;
 using MemoryAPI.Navigation;
 
@@ -47,6 +47,15 @@ namespace EasyFarm.ViewModels
 
             RecordHeader = "Record";
             ViewName = "Routes";
+
+            AppServices.RegisterEvent<Events.ConfigLoadedEvent>(this, x => RefreshRoute());
+            AppServices.RegisterEvent<Events.SessionChangedEvent>(this, x => RecordHeader = "Record");
+        }
+
+        private void RefreshRoute()
+        {
+            OnPropertyChanged(nameof(Route));
+            OnPropertyChanged(nameof(Straight));
         }
 
         private void PathRecorder_OnPositionAdded(Position position)
@@ -57,7 +66,7 @@ namespace EasyFarm.ViewModels
         public string RecordHeader
         {
             get { return _recordHeader; }
-            set { Set(ref _recordHeader, value); }
+            set { SetProperty(ref _recordHeader, value); }
         }
 
         /// <summary>
@@ -66,7 +75,16 @@ namespace EasyFarm.ViewModels
         public ObservableCollection<Position> Route
         {
             get { return Config.Instance.Route.Waypoints; }
-            set { Set(ref Config.Instance.Route.Waypoints, value); }
+            set { SetProperty(ref Config.Instance.Route.Waypoints, value); }
+        }
+
+        /// <summary>
+        ///     Walk the route back and forth (straight) instead of in a loop (circular).
+        /// </summary>
+        public bool Straight
+        {
+            get { return Config.Instance.Route.StraightRoute; }
+            set { SetProperty(ref Config.Instance.Route.StraightRoute, value); }
         }
 
         /// <summary>
@@ -158,6 +176,7 @@ namespace EasyFarm.ViewModels
             if (isRouteLoaded)
             {
                 Config.Instance.Route = route;
+                RefreshRoute();
                 AppServices.InformUser("Path has been loaded.");
             }
             else

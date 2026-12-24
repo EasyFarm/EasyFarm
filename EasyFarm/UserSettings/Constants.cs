@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -62,7 +62,7 @@ namespace EasyFarm.UserSettings
         /// <summary>
         /// The upper limit of the spawn array. (Monsters, NPCs, Players)
         /// </summary>
-        public const int UnitArrayMax = 4096;
+        public const int UnitArrayMax = 2304;
 
         /// <summary>
         /// Controls the wait time between checks on the unit array to control performance.

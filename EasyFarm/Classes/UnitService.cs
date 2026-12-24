@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -19,8 +19,8 @@ using MemoryAPI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using EasyFarm.UserSettings;
-using MemoryAPI.Memory;
 
 namespace EasyFarm.Classes
 {
@@ -29,36 +29,32 @@ namespace EasyFarm.Classes
     /// </summary>
     public class UnitService : IUnitService
     {
-        private static bool _isInitialized;
+        /// <summary>
+        /// One unit array per attached client: units hold no state of their own and are costly
+        /// to rebuild, but must never outlive the client they read from.
+        /// </summary>
+        private static readonly ConditionalWeakTable<IMemoryAPI, ICollection<IUnit>> UnitsByClient =
+            new ConditionalWeakTable<IMemoryAPI, ICollection<IUnit>>();
+
+        private bool _hasAggro;
+        private DateTime _hasAggroExpiry;
 
         public UnitService(IMemoryAPI fface)
         {
-            _fface = fface;
+            Units = UnitsByClient.GetValue(fface, CreateUnits);
+        }
 
-            if (_isInitialized) return;
-
-            // Create the UnitArray
-            Units = Enumerable.Range(0, UnitArrayMax)
-                .Select(x => new Unit(_fface, x))
+        private static ICollection<IUnit> CreateUnits(IMemoryAPI fface)
+        {
+            return Enumerable.Range(0, Constants.UnitArrayMax)
+                .Select(x => new Unit(fface, x))
                 .Cast<IUnit>().ToList();
-
-            _isInitialized = true;
         }
 
         /// <summary>
         /// The zone's unit array.
         /// </summary>
-        public static ICollection<IUnit> Units;
-
-        /// <summary>
-        /// The unit array's max size: 0 - 2048
-        /// </summary>
-        private const short UnitArrayMax = Constants.UnitArrayMax;
-
-        /// <summary>
-        /// The player's environmental data.
-        /// </summary>
-        private static IMemoryAPI _fface;
+        public ICollection<IUnit> Units { get; }
 
         /// <summary>
         /// Does there exist a mob that has aggroed in general.
@@ -67,14 +63,11 @@ namespace EasyFarm.Classes
         {
             get
             {
-                var key = "HasAggro";
-                var result = RuntimeCache.Get<bool?>(key);
+                if (DateTime.Now < _hasAggroExpiry) return _hasAggro;
 
-                if (result.HasValue) return result.Value;
-                var hasAggro = MobArray.Any(x => x.HasAggroed);
-
-                RuntimeCache.Set(key, hasAggro, DateTimeOffset.Now.AddSeconds(Constants.UnitArrayCheckRate));
-                return hasAggro;
+                _hasAggro = MobArray.Any(x => x.HasAggroed);
+                _hasAggroExpiry = DateTime.Now.AddSeconds(Constants.UnitArrayCheckRate);
+                return _hasAggro;
             }
         }
 

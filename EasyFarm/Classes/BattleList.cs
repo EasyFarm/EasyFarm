@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -16,7 +16,7 @@
 // If not, see <http://www.gnu.org/licenses/>.
 // ///////////////////////////////////////////////////////////////////
 using EasyFarm.Infrastructure;
-using GalaSoft.MvvmLight;
+using CommunityToolkit.Mvvm.ComponentModel;
 using System.Collections.ObjectModel;
 
 
@@ -40,7 +40,7 @@ namespace EasyFarm.Classes
         public string Name
         {
             get { return _name; }
-            set { Set(ref _name, value); }
+            set { SetProperty(ref _name, value); }
         }
 
         public ObservableCollection<BattleAbility> Actions
@@ -48,7 +48,7 @@ namespace EasyFarm.Classes
             get {
                 return _value;
             }
-            set { Set(ref _value, value); }
+            set { SetProperty(ref _value, value); }
         }
     }
 }

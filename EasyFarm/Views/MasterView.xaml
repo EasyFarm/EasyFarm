@@ -1,9 +1,8 @@
-﻿<controls:MetroWindow  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<controls:MetroWindow  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                        xmlns:controls="clr-namespace:MahApps.Metro.Controls;assembly=MahApps.Metro"
-                       xmlns:i="clr-namespace:System.Windows.Interactivity;assembly=System.Windows.Interactivity"
                        xmlns:Dialog="clr-namespace:MahApps.Metro.Controls.Dialogs;assembly=MahApps.Metro"
                        Dialog:DialogParticipation.Register="{Binding}"
                        mc:Ignorable="d"
@@ -20,11 +19,6 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </controls:MetroWindow.Resources>
-    <i:Interaction.Triggers>
-        <i:EventTrigger EventName="Loaded">
-            <i:InvokeCommandAction Command="{Binding LoadedCommand}" />
-        </i:EventTrigger>
-    </i:Interaction.Triggers>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="50" />
@@ -71,8 +65,12 @@
                 Content="Save Settings"
                 Command="{Binding SaveCommand}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="9" Background="#FFF7F7F7" />
             <Separator Margin="0"/>
-            <CheckBox x:Name="MnuAlwaysOnTop" Content="Always on top" VerticalAlignment="Center" Padding="3,0,0,0" HorizontalContentAlignment="Center" Foreground="White" />
-            <CheckBox Content="Minimize to tray" VerticalAlignment="Center" Padding="3,0,0,0" HorizontalContentAlignment="Center" Foreground="White" IsChecked="{Binding MinimizeToTray}" />
+            <CheckBox x:Name="MnuAlwaysOnTop" VerticalAlignment="Center" Padding="3,0,0,0">
+                <TextBlock Text="Always on top" Foreground="White" />
+            </CheckBox>
+            <CheckBox VerticalAlignment="Center" Padding="3,0,0,0" IsChecked="{Binding MinimizeToTray}">
+                <TextBlock Text="Minimize to tray" Foreground="White" />
+            </CheckBox>
         </Menu>
 
         <ContentControl Content="{Binding ViewModel}"

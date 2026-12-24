@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -20,8 +20,8 @@ using System.Text.RegularExpressions;
 using System;
 using System.Collections.Generic;
 using EasyFarm.Parsing;
-using EliteMMO.API;
 using MemoryAPI;
+using MemoryAPI.Chat;
 using AbilityType = EasyFarm.Parsing.AbilityType;
 
 namespace EasyFarm.Classes
@@ -153,7 +153,7 @@ namespace EasyFarm.Classes
             {
                 var chatEntries = fface.Chat.ChatEntries.ToList();
 
-                List<EliteAPI.ChatEntry> matches = chatEntries
+                List<ChatEntry> matches = chatEntries
                     .Where(x => x.Text.ToLower().Contains(action.ChatEvent.ToLower())).ToList();
 
                 if (!matches.Any())

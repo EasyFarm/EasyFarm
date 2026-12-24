@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -60,7 +60,7 @@ namespace EasyFarm.Persistence
                 Serialization.Serialize(path, value);
                 return true;
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (ex is InvalidOperationException || ex is AggregateException || ex is IOException || ex is UnauthorizedAccessException)
             {
                 Logger.Log(new LogEntry(LoggingEventType.Error, $"{GetType()}.{nameof(TrySave)} : Failure on serialize settings", ex));
                 return false;
@@ -87,7 +87,7 @@ namespace EasyFarm.Persistence
             {                
                 return Serialization.Deserialize<T>(path);
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (ex is InvalidOperationException || ex is AggregateException || ex is IOException || ex is UnauthorizedAccessException)
             {
                 Logger.Log(new LogEntry(LoggingEventType.Error, $"{GetType()}.{nameof(TrySave)} : Failure on de-serialize settings", ex));
                 return default(T);

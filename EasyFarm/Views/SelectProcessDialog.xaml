@@ -1,4 +1,4 @@
-﻿<dialogs:CustomDialog x:Class="EasyFarm.Views.SelectProcessDialog"
+<dialogs:CustomDialog x:Class="EasyFarm.Views.SelectProcessDialog"
         xmlns:dialogs="clr-namespace:MahApps.Metro.Controls.Dialogs;assembly=MahApps.Metro"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -6,10 +6,10 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         mc:Ignorable="d" Margin="20" Style="{StaticResource DialogStyle}">
     <dialogs:CustomDialog.DialogTop>
-        <Grid Background="{StaticResource WindowTitleColorBrush}">
+        <Grid Background="{DynamicResource MahApps.Brushes.WindowTitle}">
             <TextBlock 
-                FontSize="{StaticResource DialogMessageFontSize}"
-                Foreground="{StaticResource WhiteBrush}"
+                FontSize="{DynamicResource MahApps.Font.Size.Dialog.Message}"
+                Foreground="{DynamicResource MahApps.Brushes.IdealForeground}"
                 Text="Available Processes"
                 TextAlignment="Center"
                 Margin="5"

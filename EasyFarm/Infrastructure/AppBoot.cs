@@ -1,13 +1,13 @@
-﻿using EasyFarm.Classes;
+using EasyFarm.Classes;
 using EasyFarm.Handlers;
 using EasyFarm.Views;
-using Ninject;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace EasyFarm.Infrastructure
 {
     public class AppBoot
     {
-        public IKernel Container { get; set; }
+        public ServiceProvider Container { get; }
         private readonly App _app;
 
         public AppBoot(App app)
@@ -24,17 +24,17 @@ namespace EasyFarm.Infrastructure
 
         public object ViewModel => _app.MainWindow?.DataContext;
 
-        private IKernel CreateContainer()
+        private ServiceProvider CreateContainer()
         {
-            StandardKernel container = new StandardKernel(
-                new ApplicationBindingsModule());
-            return container;
+            return new ServiceCollection()
+                .AddEasyFarm()
+                .BuildServiceProvider();
         }
 
         public void Navigate<TViewModel>()
         {
             NavigateViewRequestHandler handler = new NavigateViewRequestHandler(_app, Container);
-            handler.Handle(typeof(TViewModel)).GetAwaiter();
+            handler.Handle(typeof(TViewModel)).GetAwaiter().GetResult();
         }
 
         public void Show()

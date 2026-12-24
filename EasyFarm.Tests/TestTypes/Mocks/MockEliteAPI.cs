@@ -1,7 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using EasyFarm.UserSettings;
-using EliteMMO.API;
+using FFXI.Memory;
 using MemoryAPI;
 using MemoryAPI.Chat;
 using MemoryAPI.Navigation;
@@ -65,7 +66,7 @@ namespace EasyFarm.Tests.TestTypes.Mocks
 
     public class MockChatTools : IChatTools
     {
-        public Queue<EliteAPI.ChatEntry> ChatEntries { get; set; } = new Queue<EliteAPI.ChatEntry>();
+        public ConcurrentQueue<ChatEntry> ChatEntries { get; } = new ConcurrentQueue<ChatEntry>();
     }
 
     public class MockTargetTools : ITargetTools

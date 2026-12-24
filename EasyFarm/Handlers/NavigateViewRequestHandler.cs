@@ -1,15 +1,15 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
-using Ninject;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace EasyFarm.Handlers
 {
     public class NavigateViewRequestHandler
     {
         private readonly App _app;
-        private readonly IKernel _container;
+        private readonly IServiceProvider _container;
 
-        public NavigateViewRequestHandler(App app, IKernel container)
+        public NavigateViewRequestHandler(App app, IServiceProvider container)
         {
             _app = app;
             _container = container;
@@ -17,9 +17,8 @@ namespace EasyFarm.Handlers
 
         public Task Handle(Type requestedType)
         {
-            if (_app.MainWindow == null) return Task.FromResult(true);
-            _app.MainWindow.DataContext = _container.Get(requestedType);
-            return Task.FromResult(true);
+            if (_app.MainWindow != null) _app.MainWindow.DataContext = _container.GetRequiredService(requestedType);
+            return Task.CompletedTask;
         }
     }
 }

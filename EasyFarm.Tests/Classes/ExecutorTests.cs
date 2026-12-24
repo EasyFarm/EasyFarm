@@ -31,6 +31,7 @@ namespace EasyFarm.Tests.Classes
         /// 
         /// Ensure cast does not seem to proceed, and will loop indefintiely. 
         /// </summary>
+        [Fact(Skip = "Loops until the cast succeeds, which the mock never reports.")]
         public void UseBuffingActionsWillUseAbilityNameToCastCommand()
         {
             // Fixture setup

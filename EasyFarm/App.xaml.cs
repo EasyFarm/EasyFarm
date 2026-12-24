@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -20,10 +20,7 @@ using System;
 using System.Windows;
 using EasyFarm.Infrastructure;
 using EasyFarm.Logging;
-using EasyFarm.Persistence;
-using EasyFarm.UserSettings;
 using EasyFarm.ViewModels;
-using Ninject;
 
 namespace EasyFarm
 {
@@ -56,19 +53,13 @@ namespace EasyFarm
         }
 
         /// <summary>
-        ///     Save the settings to file via an XML Serializer.
+        ///     Save the current character's settings and detach from the game.
         /// </summary>
         /// <param name="e"></param>
         protected override void OnExit(ExitEventArgs e)
         {
-            var persister = _appBoot.Container.Get<IPersister>();
-            var characterName = ViewModelBase.FFACE?.Player?.Name;
-            var fileName = $"{characterName}.eup";
-
-            if (!String.IsNullOrWhiteSpace(fileName))
-            {
-                persister.Serialize(fileName, Config.Instance);
-            }
+            ViewModelBase.CloseSession();
+            _appBoot?.Container.Dispose();
 
             LogViewModel.Write("Application exiting");
         }

@@ -22,7 +22,7 @@ using MemoryAPI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using EliteMMO.API;
+using MemoryAPI.Chat;
 using Xunit;
 using AbilityType = EasyFarm.Parsing.AbilityType;
 using StatusEffect = MemoryAPI.StatusEffect;
@@ -189,7 +189,7 @@ namespace EasyFarm.Tests.Classes
                 // Fixture setup
                 _battleAbility.ChatEvent = "test";
                 _battleAbility.ChatEventPeriod = TimeSpan.FromSeconds(1);
-                MockEliteAPI.Chat.ChatEntries.Enqueue(new EliteAPI.ChatEntry()
+                MockEliteAPI.Chat.ChatEntries.Enqueue(new ChatEntry()
                 {
                     Text = "test",
                     Timestamp = DateTime.Now.AddMinutes(-1)
@@ -197,7 +197,7 @@ namespace EasyFarm.Tests.Classes
                 VerifyActionNotUsable();
             }
 
-            public void VerifyActionNotUsable()
+            private void VerifyActionNotUsable()
             {
                 var memoryAPI = FindMemoryApi();
                 var result = ActionFilters.ValidateBuffingAction(
@@ -225,7 +225,7 @@ namespace EasyFarm.Tests.Classes
                 // Fixture setup
                 _battleAbility.ChatEventPeriod = TimeSpan.FromSeconds(1);
                 _battleAbility.ChatEvent = "test";
-                MockEliteAPI.Chat.ChatEntries.Enqueue(new EliteAPI.ChatEntry()
+                MockEliteAPI.Chat.ChatEntries.Enqueue(new ChatEntry()
                 {
                     Timestamp = DateTime.Now,
                     Text = "test"
@@ -236,7 +236,7 @@ namespace EasyFarm.Tests.Classes
                 // Teardown	
             }
 
-            public void VerifyActionUsable()
+            private void VerifyActionUsable()
             {
                 var result = ActionFilters.BuffingFilter(FindMemoryApi(), _battleAbility);
                 Assert.True(result);

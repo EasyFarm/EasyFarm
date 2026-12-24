@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -17,7 +17,7 @@
 // ///////////////////////////////////////////////////////////////////
 using System;
 using EasyFarm.Infrastructure;
-using GalaSoft.MvvmLight.Messaging;
+using CommunityToolkit.Mvvm.Messaging;
 
 namespace EasyFarm.Classes
 {
@@ -30,7 +30,7 @@ namespace EasyFarm.Classes
         /// <summary>
         ///     Sends messages mostly to the status bar.
         /// </summary>
-        public static IMessenger EventAggregator { get; set; } = Messenger.Default;
+        public static IMessenger EventAggregator { get; set; } = WeakReferenceMessenger.Default;
 
         /// <summary>
         ///     Update the user on what's happening.
@@ -51,27 +51,32 @@ namespace EasyFarm.Classes
 
         public static void SendPauseEvent()
         {
-            PublishEvent<Events.PauseEvent>();
+            PublishEvent(new Events.PauseEvent());
         }
 
         public static void SendResumeEvent()
         {
-            PublishEvent<Events.ResumeEvent>();
+            PublishEvent(new Events.ResumeEvent());
         }
 
-        private static void PublishEvent<T>(T value = default(T)) where T : class
+        private static void PublishEvent<T>(T value) where T : class
         {
             EventAggregator.Send(value);
         }
 
-        public static void RegisterEvent<T>(object receipent, Action<T> action)
+        public static void RegisterEvent<T>(object receipent, Action<T> action) where T : class
         {
-            EventAggregator.Register<T>(receipent, action);
+            EventAggregator.Register<T>(receipent, (_, message) => action(message));
+        }
+
+        public static void SendSessionChanged()
+        {
+            PublishEvent(new Events.SessionChangedEvent());
         }
 
         public static void SendConfigLoaded()
         {
-            PublishEvent<Events.ConfigLoadedEvent>();
+            PublishEvent(new Events.ConfigLoadedEvent());
         }
     }
 }

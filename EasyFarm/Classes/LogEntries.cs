@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -17,7 +17,6 @@
 // ///////////////////////////////////////////////////////////////////
 using System;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -26,7 +25,7 @@ namespace EasyFarm.Classes
     public class LogEntries
     {
         public ObservableCollection<string> LoggedItems = new ObservableCollection<string>();
-        public Func<Dispatcher> DispatcherFactory { get; set; } = () => Application.Current.Dispatcher;
+        public Func<Dispatcher> DispatcherFactory { get; set; } = () => Application.Current?.Dispatcher;
 
         public void Write(string message)
         {
@@ -54,7 +53,15 @@ namespace EasyFarm.Classes
         private void RecordLogItemOnUiThread(string message)
         {
             var dispatcher = DispatcherFactory();
-            dispatcher.Invoke(delegate { RecordLogItem(message); });
+
+            if (dispatcher == null || dispatcher.CheckAccess())
+            {
+                RecordLogItem(message);
+                return;
+            }
+
+            // Never wait for the UI thread: it may be waiting for the calling bot thread to stop.
+            dispatcher.BeginInvoke(() => RecordLogItem(message));
         }
 
         private void RecordLogItem(string message)
@@ -64,7 +71,7 @@ namespace EasyFarm.Classes
             // Limit list to only 1000 items: prevent system out of memory exception.
             if (LoggedItems.Count > 1000)
             {
-                LoggedItems.Remove(LoggedItems.Last());
+                LoggedItems.RemoveAt(0);
             }
         }
     }

@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -39,6 +39,9 @@ namespace EasyFarm.Classes
 
             // No recast for ranged attacks. 
             if (AbilityType.Range == ability.AbilityType) return true;
+
+            // Items have no entry in the spell recast table: their ids would hit unrelated spells.
+            if (AbilityType.Item == ability.AbilityType) return true;
 
             // If a spell get spell recast
             if (ResourceHelper.IsSpell(ability.AbilityType))

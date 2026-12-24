@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -18,33 +18,32 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using EliteMMO.API;
+using FFXI.Memory;
 using MemoryAPI;
 
 namespace EasyFarm.Parsing
 {
     /// <summary>
-    ///     A class for loading the ability and spell xmls from file.
+    ///     Looks up spells, abilities and items by name.
     /// </summary>
     public class AbilityService
     {
+        /// <summary>
+        ///     Item ids are 16-bit; spell and ability ids are far smaller.
+        /// </summary>
+        private const int ResourceCount = 65536;
+
         public List<Ability> Resources { get; set; } = new List<Ability>();
 
         /// <summary>
-        ///     Retrieve all resources within the given directory.
+        ///     Loads all resources known to the memory library.
         /// </summary>
         public AbilityService(IMemoryAPI api)
         {
             if (api == null) return;
-            // Read in all resources in the resourcePath.
             Resources = LoadResources(api);
         }
 
-        /// <summary>
-        ///     Ensures that the resource file passed exists
-        ///     and returns the XElement obj associated with the file.
-        /// </summary>
-        /// <returns></returns>
         private List<Ability> LoadResources(IMemoryAPI api)
         {
             List<Ability> resources = new List<Ability>();
@@ -53,21 +52,27 @@ namespace EasyFarm.Parsing
             AbilityMapper abilityMapper = new AbilityMapper();
             ItemMapper itemMapper = new ItemMapper();
 
-            for (Int32 i = 0; i < 100000; i++)
+            for (Int32 i = 0; i < ResourceCount; i++)
             {
                 EliteAPI.IItem item = api.Resource.GetItem(i);
                 EliteAPI.ISpell spell = api.Resource.GetSpell(i);
                 EliteAPI.IAbility ability = api.Resource.GetAbility(i);
 
-                if (item != null)
+                // Unused ids are returned as blank entries.
+                if (HasName(item?.Name))
                     resources.Add(itemMapper.Map(item));
-                if (spell != null)
+                if (HasName(spell?.Name))
                     resources.Add(spellMapper.Map(spell));
-                if (ability != null)
+                if (HasName(ability?.Name))
                     resources.Add(abilityMapper.Map(ability));
             }
 
             return resources;
+        }
+
+        private static bool HasName(string[] names)
+        {
+            return !string.IsNullOrWhiteSpace(names?.FirstOrDefault());
         }
 
         public IEnumerable<Ability> GetAbilitiesWithName(String abilityName)

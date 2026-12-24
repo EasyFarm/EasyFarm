@@ -19,6 +19,7 @@
 using System.Linq;
 using EasyFarm.Classes;
 using MemoryAPI;
+using MemoryAPI.Chat;
 using System;
 using EasyFarm.ViewModels;
 using System.Text.RegularExpressions;
@@ -81,10 +82,10 @@ namespace EasyFarm.States
             var chatEntries = EliteApi.Chat.ChatEntries.ToList();
             var invalidTargetPattern = new Regex("Unable to see");
 
-            List<EliteMMO.API.EliteAPI.ChatEntry> matches = chatEntries
+            List<ChatEntry> matches = chatEntries
                 .Where(x => invalidTargetPattern.IsMatch(x.Text)).ToList();
 
-            foreach (EliteMMO.API.EliteAPI.ChatEntry m in matches.Where(x => x.Timestamp.ToString() == DateTime.Now.ToString()))
+            foreach (ChatEntry m in matches.Where(x => x.Timestamp.ToString() == DateTime.Now.ToString()))
             {
                 EliteApi.Windower.SendString(Constants.AttackOff);
                 LogViewModel.Write("Recycled battle stance to properly engage the target.");

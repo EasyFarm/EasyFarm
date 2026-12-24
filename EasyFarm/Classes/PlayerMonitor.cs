@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -15,8 +15,10 @@
 // You should have received a copy of the GNU General Public License
 // If not, see <http://www.gnu.org/licenses/>.
 // ///////////////////////////////////////////////////////////////////
+using System;
 using System.Threading;
 using System.Threading.Tasks;
+using EasyFarm.Logging;
 using EasyFarm.States;
 using MemoryAPI;
 
@@ -34,25 +36,32 @@ namespace EasyFarm.Classes
 
         public void Start()
         {
+            Stop();
             _tokenSource = new CancellationTokenSource();
-            Task.Factory.StartNew(Monitor, _tokenSource.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            var token = _tokenSource.Token;
+            Task.Factory.StartNew(() => Monitor(token), token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
 
         public void Stop()
         {
-            _tokenSource.Cancel();
+            _tokenSource?.Cancel();
         }
 
-        private void Monitor()
+        private void Monitor(CancellationToken token)
         {
-            while (true)
+            while (!token.IsCancellationRequested)
             {
-                if (_tokenSource.IsCancellationRequested)
+                try
                 {
-                    _tokenSource.Token.ThrowIfCancellationRequested();
+                    _movementTracker.RunComponent();
                 }
-
-                _movementTracker.RunComponent();
+                catch (Exception ex)
+                {
+                    // Casting waits for the player to stand still, so never leave a stale "moving"
+                    // behind; positions are readable again on a later pass.
+                    Player.Instance.IsMoving = false;
+                    Logger.Log(new LogEntry(LoggingEventType.Debug, "Player position unavailable", ex));
+                }
 
                 TimeWaiter.Pause(100);
             }

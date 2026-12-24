@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -62,13 +62,15 @@ namespace EasyFarm.Tests.ViewModels
             // Teardown
         }
 
-        /// <summary>
-        /// Disabling test since it fails in appveyor for some reason. 
-        /// </summary>
+        [Fact]
         public void AddCommandWithEmptyValueDoesNotAddIt()
         {
             // Fixture setup
-            var sut = new IgnoredViewModel {Value = ""};
+            var sut = new IgnoredViewModel
+            {
+                Values = new ObservableCollection<string>(),
+                Value = ""
+            };
 
             // Exercise system
             sut.AddCommand.Execute(null);

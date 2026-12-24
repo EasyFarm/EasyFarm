@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using EliteMMO.API;
+using FFXI.Memory;
 
 namespace EasyFarm.Parsing
 {
@@ -22,53 +22,53 @@ namespace EasyFarm.Parsing
 
         private AbilityType GetAbilityType(EliteAPI.IAbility ability)
         {
-            EliteMMO.API.AbilityType abilityType = (EliteMMO.API.AbilityType)ability.Type;
+            FFXI.Memory.AbilityType abilityType = (FFXI.Memory.AbilityType)ability.Type;
 
             switch (abilityType)
             {
-                case EliteMMO.API.AbilityType.Job:
+                case FFXI.Memory.AbilityType.Job:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.General:
+                case FFXI.Memory.AbilityType.General:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.BloodPactRage:
+                case FFXI.Memory.AbilityType.BloodPactRage:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Corsair:
+                case FFXI.Memory.AbilityType.Corsair:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.CorsairShot:
+                case FFXI.Memory.AbilityType.CorsairShot:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.BloodPactWard:
+                case FFXI.Memory.AbilityType.BloodPactWard:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Samba:
+                case FFXI.Memory.AbilityType.Samba:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Waltz:
+                case FFXI.Memory.AbilityType.Waltz:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Step:
+                case FFXI.Memory.AbilityType.Step:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Florish1:
+                case FFXI.Memory.AbilityType.Florish1:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Scholar:
+                case FFXI.Memory.AbilityType.Scholar:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Jig:
+                case FFXI.Memory.AbilityType.Jig:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Flourish2:
+                case FFXI.Memory.AbilityType.Flourish2:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Flourish3:
+                case FFXI.Memory.AbilityType.Flourish3:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Pet:
+                case FFXI.Memory.AbilityType.Pet:
                     return AbilityType.Pet;
-                case EliteMMO.API.AbilityType.Monster:
+                case FFXI.Memory.AbilityType.Monster:
                     return AbilityType.Monsterskill;
-                case EliteMMO.API.AbilityType.Weapon:
+                case FFXI.Memory.AbilityType.Weapon:
                     return AbilityType.Weaponskill;
-                case EliteMMO.API.AbilityType.Weaponskill:
+                case FFXI.Memory.AbilityType.Weaponskill:
                     return AbilityType.Weaponskill;
-                case EliteMMO.API.AbilityType.Trait:
+                case FFXI.Memory.AbilityType.Trait:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Rune:
+                case FFXI.Memory.AbilityType.Rune:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Ward:
+                case FFXI.Memory.AbilityType.Ward:
                     return AbilityType.Jobability;
-                case EliteMMO.API.AbilityType.Effusion:
+                case FFXI.Memory.AbilityType.Effusion:
                     return AbilityType.Jobability;
             }
 

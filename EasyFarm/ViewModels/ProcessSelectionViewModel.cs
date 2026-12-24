@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 //
@@ -16,7 +16,7 @@
 // If not, see <http://www.gnu.org/licenses/>.
 // ///////////////////////////////////////////////////////////////////
 using EasyFarm.Infrastructure;
-using GalaSoft.MvvmLight.Command;
+using CommunityToolkit.Mvvm.Input;
 using MahApps.Metro.Controls.Dialogs;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -39,9 +39,9 @@ namespace EasyFarm.ViewModels
             Processes = new ObservableCollection<Process>();
 
             // Close window on when "Set character" is pressed.
-            SelectCommand = new RelayCommand(async () => await OnSelect());
+            SelectCommand = new AsyncRelayCommand(OnSelect);
             RefreshCommand = new RelayCommand(OnRefresh);
-            CancelCommand = new RelayCommand(async () => await OnCancel());
+            CancelCommand = new AsyncRelayCommand(OnCancel);
 
             OnRefresh();
             Dialog = dialog;
@@ -61,12 +61,12 @@ namespace EasyFarm.ViewModels
         /// <summary>
         ///     Makes the binded window exit.
         /// </summary>
-        public RelayCommand SelectCommand { get; set; }
+        public IAsyncRelayCommand SelectCommand { get; set; }
 
         /// <summary>
         /// Exists the selection screen without selecting a character.
         /// </summary>
-        public RelayCommand CancelCommand { get; set; }
+        public IAsyncRelayCommand CancelCommand { get; set; }
 
         /// <summary>
         ///     The currently selected game session.
@@ -85,7 +85,7 @@ namespace EasyFarm.ViewModels
             Processes.Clear();
 
             Processes.AddRange(Process.GetProcessesByName(ProcessName)
-                .Where(x => string.IsNullOrWhiteSpace((x.MainWindowTitle)))
+                .Where(x => !string.IsNullOrWhiteSpace(x.MainWindowTitle))
                 .ToList());
 
             if (Processes.Count > 0) return;

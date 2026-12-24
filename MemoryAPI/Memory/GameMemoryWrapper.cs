@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -20,7 +20,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using EliteMMO.API;
+using FFXI.Memory;
 using MemoryAPI.Chat;
 using MemoryAPI.Navigation;
 using MemoryAPI.Resources;
@@ -28,53 +28,77 @@ using MemoryAPI.Windower;
 
 namespace MemoryAPI.Memory
 {
-    public class EliteMmoWrapper : MemoryWrapper
+    /// <summary>
+    /// <see cref="IMemoryAPI"/> on top of FFXI.Memory for one attached game client.
+    /// </summary>
+    public sealed class GameMemoryWrapper : MemoryWrapper
     {
+        private const int PartyMemberCount = 18;
+
+        private readonly EliteAPI _eliteApi;
+        private readonly ChatFeed _chatFeed;
+
         public enum ViewMode
         {
             ThirdPerson = 0,
             FirstPerson
         }
 
-        public EliteMmoWrapper(int pid)
+        public GameMemoryWrapper(int pid)
         {
-            var eliteApi = new EliteAPI(pid);
+            var eliteApi = _eliteApi = new EliteAPI(pid);
+            var entities = new EntityCache(eliteApi.Entity.GetStaticEntity);
+            var input = new GameInput(eliteApi.ThirdParty);
 
-            Navigator = new NavigationTools(eliteApi);
-            NPC = new NpcTools(eliteApi);
+            Navigator = new NavigationTools(eliteApi, entities, input);
+            NPC = new NpcTools(entities);
             PartyMember = new Dictionary<byte, IPartyMemberTools>();
             Player = new PlayerTools(eliteApi);
             Target = new TargetTools(eliteApi);
             Timer = new TimerTools(eliteApi);
-            Windower = new WindowerTools(eliteApi);
-            Chat = new ChatTools(eliteApi);
+            Windower = new WindowerTools(input);
+            Chat = _chatFeed = new ChatFeed(input);
             Resource = new ResourcesTools(eliteApi);
 
-            for (byte i = 0; i < 16; i++)
+            for (byte i = 0; i < PartyMemberCount; i++)
             {
-                PartyMember.Add(i, new PartyMemberTools(eliteApi, i));
+                PartyMember.Add(i, new PartyMemberTools(eliteApi, entities, i));
             }
+
+            StartupWarning = _chatFeed.Start();
+        }
+
+        public override void Dispose()
+        {
+            Navigator.Reset();
+            _chatFeed.Dispose();
+            _eliteApi.Dispose();
         }
 
         public class NavigationTools : INavigatorTools
         {
             private const double TooCloseDistance = 1.5;
+            private static readonly TimeSpan ViewModeToggleInterval = TimeSpan.FromSeconds(1);
+
             private readonly EliteAPI _api;
+            private readonly EntityCache _entities;
+            private readonly GameInput _input;
+            private DateTime _lastViewModeToggle;
 
             public double DistanceTolerance { get; set; } = 3;
 
-            public NavigationTools(EliteAPI api)
+            public NavigationTools(EliteAPI api, EntityCache entities, GameInput input)
             {
                 _api = api;
+                _entities = entities;
+                _input = input;
             }
 
             public void FaceHeading(Position position)
             {
                 var player = _api.Entity.GetLocalPlayer();
-                var angle = (byte)(Math.Atan((position.Z - player.Z) / (position.X - player.X)) * -(128.0f / Math.PI));
-                if (player.X > position.X) angle += 128;
-                var radian = (float)angle / 255 * 2 * Math.PI;
-                _api.Entity.SetEntityHPosition(_api.Entity.LocalPlayerIndex, (float)radian);
+                var heading = Helpers.HeadingTo(player.X, player.Z, position);
+                _api.Entity.SetEntityHPosition(_api.Entity.LocalPlayerIndex, heading);
             }
 
             private double DistanceTo(Position position)
@@ -104,7 +128,7 @@ namespace MemoryAPI.Memory
 
             private Position GetEntityPosition(int id)
             {
-                var entity = _api.GetCachedEntity(id);
+                var entity = _entities.Get(id);
                 var position = Helpers.ToPosition(entity.X, entity.Y, entity.Z, entity.H);
                 return position;
             }            
@@ -119,17 +143,12 @@ namespace MemoryAPI.Memory
 
                 while (DistanceTo(targetPosition()) > DistanceTolerance && DateTime.Now < duration)
                 {
-                    SetViewMode(ViewMode.FirstPerson);
+                    EnsureFirstPersonView();
                     FaceHeading(targetPosition());
-                    _api.ThirdParty.KeyDown(Keys.NUMPAD8);
+                    _input.KeyDown(Keys.NUMPAD8);
                     if (useObjectAvoidance) AvoidObstacles();
                     Thread.Sleep(100);
                 }
-            }
-
-            private void KeepRunningWithKeyboard()
-            {
-                _api.ThirdParty.KeyDown(Keys.NUMPAD8);
             }
 
             private void KeepOneYalmBack(Position position)
@@ -137,24 +156,30 @@ namespace MemoryAPI.Memory
                 if (DistanceTo(position) > TooCloseDistance) return;
 
                 DateTime duration = DateTime.Now.AddSeconds(5);
-                _api.ThirdParty.KeyDown(Keys.NUMPAD2);
+                _input.KeyDown(Keys.NUMPAD2);
 
                 while (DistanceTo(position) <= TooCloseDistance && DateTime.Now < duration)
                 {
-                    SetViewMode(ViewMode.FirstPerson);
+                    EnsureFirstPersonView();
                     FaceHeading(position);
                     Thread.Sleep(30);
                 }
 
-                _api.ThirdParty.KeyUp(Keys.NUMPAD2);
+                _input.KeyUp(Keys.NUMPAD2);
             }
 
-            private void SetViewMode(ViewMode viewMode)
+            /// <summary>
+            /// Switches to first person, where "forward" follows the character's heading instead
+            /// of the camera. The current client's view mode cannot be written, so press the key
+            /// that toggles it and give the camera time to move before checking again.
+            /// </summary>
+            private void EnsureFirstPersonView()
             {
-                if ((ViewMode)_api.Player.ViewMode != viewMode)
-                {
-                    _api.Player.ViewMode = (int)viewMode;
-                }
+                if ((ViewMode)_api.Player.ViewMode == ViewMode.FirstPerson) return;
+                if (DateTime.Now - _lastViewModeToggle < ViewModeToggleInterval) return;
+
+                _input.KeyPress(Keys.NUMPAD5);
+                _lastViewModeToggle = DateTime.Now;
             }
 
             /// <summary>
@@ -200,7 +225,7 @@ namespace MemoryAPI.Memory
             /// </summary>
             private void Disengage()
             {
-                _api.ThirdParty.SendString("/attack off");
+                _input.TrySendString("/attack off", out _);
                 Thread.Sleep(30);
             }
 
@@ -218,10 +243,10 @@ namespace MemoryAPI.Memory
                 float dir = -45;
                 while (IsStuck() && attempts-- > 0)
                 {
-                    _api.Entity.GetLocalPlayer().H = _api.Player.H + (float)(Math.PI / 180 * dir);
-                    _api.ThirdParty.KeyDown(Keys.NUMPAD8);
+                    _api.Player.H += (float)(Math.PI / 180 * dir);
+                    _input.KeyDown(Keys.NUMPAD8);
                     Thread.Sleep(TimeSpan.FromSeconds(2));
-                    _api.ThirdParty.KeyUp(Keys.NUMPAD8);
+                    _input.KeyUp(Keys.NUMPAD8);
                     count++;
                     if (count == 4)
                     {
@@ -229,42 +254,42 @@ namespace MemoryAPI.Memory
                         count = 0;
                     }
                 }
-                _api.ThirdParty.KeyUp(Keys.NUMPAD8);
+                _input.KeyUp(Keys.NUMPAD8);
             }
 
             public void Reset()
             {
-                _api.ThirdParty.KeyUp(Keys.NUMPAD8);
-                _api.ThirdParty.KeyUp(Keys.NUMPAD2);
+                _input.KeyUp(Keys.NUMPAD8);
+                _input.KeyUp(Keys.NUMPAD2);
             }
         }
 
         public class NpcTools : INPCTools
         {
-            private readonly EliteAPI _api;
+            private readonly EntityCache _entities;
 
-            public NpcTools(EliteAPI api)
+            public NpcTools(EntityCache entities)
             {
-                _api = api;
+                _entities = entities;
             }
 
-            public int ClaimedID(int id) { return (int)_api.GetCachedEntity(id).ClaimID; }
+            public int ClaimedID(int id) { return (int)_entities.Get(id).ClaimID; }
 
-            public double Distance(int id) { return _api.GetCachedEntity(id).Distance; }
+            public double Distance(int id) { return _entities.Get(id).Distance; }
 
             public Position GetPosition(int id)
             {
-                var entity = _api.GetCachedEntity(id);
+                var entity = _entities.Get(id);
                 return Helpers.ToPosition(entity.X, entity.Y, entity.Z, entity.H);
             }
 
-            public short HPPCurrent(int id) { return _api.GetCachedEntity(id).HealthPercent; }
+            public short HPPCurrent(int id) { return _entities.Get(id).HealthPercent; }
 
             public bool IsActive(int id) { return true; }
 
-            public bool IsClaimed(int id) { return _api.GetCachedEntity(id).ClaimID != 0; }
+            public bool IsClaimed(int id) { return _entities.Get(id).ClaimID != 0; }
 
-            public int PetID(int id) => _api.GetCachedEntity(id).PetIndex;
+            public int PetID(int id) => _entities.Get(id).PetIndex;
 
             /// <summary>
             /// Checks to see if the object is rendered.
@@ -275,26 +300,26 @@ namespace MemoryAPI.Memory
             /// https://github.com/SG1234567
             public bool IsRendered(int id)
             {
-                return (_api.GetCachedEntity(id).Render0000 & 0x200) == 0x200;
+                return (_entities.Get(id).Render0000 & 0x200) == 0x200;
             }
 
-            public string Name(int id) { return _api.GetCachedEntity(id).Name; }
+            public string Name(int id) { return _entities.Get(id).Name ?? string.Empty; }
 
             public NpcType NPCType(int id)
             {
-                var entity = _api.GetCachedEntity(id);
+                var entity = _entities.Get(id);
                 return Helpers.GetNpcType(entity);
             }
 
-            public float PosX(int id) { return _api.GetCachedEntity(id).X; }
+            public float PosX(int id) { return _entities.Get(id).X; }
 
-            public float PosY(int id) { return _api.GetCachedEntity(id).Y; }
+            public float PosY(int id) { return _entities.Get(id).Y; }
 
-            public float PosZ(int id) { return _api.GetCachedEntity(id).Z; }
+            public float PosZ(int id) { return _entities.Get(id).Z; }
 
             public Status Status(int id)
             {
-                var status = (EntityStatus)_api.GetCachedEntity(id).Status;
+                var status = (EntityStatus)_entities.Get(id).Status;
                 return Helpers.ToStatus(status);
             }
         }
@@ -302,6 +327,7 @@ namespace MemoryAPI.Memory
         public class PartyMemberTools : IPartyMemberTools
         {
             private readonly EliteAPI _api;
+            private readonly EntityCache _entities;
             private readonly int _index;
 
             private EliteAPI.PartyMember Unit
@@ -313,9 +339,10 @@ namespace MemoryAPI.Memory
                 }
             }
 
-            public PartyMemberTools(EliteAPI api, int index)
+            public PartyMemberTools(EliteAPI api, EntityCache entities, int index)
             {
                 _api = api;
+                _entities = entities;
                 _index = index;
             }
 
@@ -339,41 +366,24 @@ namespace MemoryAPI.Memory
 
             public Job SubJob => (Job)Unit.SubJob;
 
-            public NpcType NpcType
-            {
-                get
-                {
-                    var key = $"PartyMember.NpcType.{_index}";
-                    var result = RuntimeCache.Get<NpcType?>(key);
-
-                    if (result == null)
-                    {
-                        var entity = FindEntityByServerId(ServerID);
-                        var npcType = Helpers.GetNpcType(entity);
-                        RuntimeCache.Set(key, npcType, DateTimeOffset.Now.AddSeconds(3));
-                        return npcType;
-                    }
-
-                    return result.Value;
-                }
-            }
-
-            private EliteAPI.EntityEntry FindEntityByServerId(int serverId)
-            {
-                return Enumerable.Range(0, 4096)
-                    .Select(_api.GetCachedEntity)
-                    .FirstOrDefault(x => x.ServerID == serverId);
-            }
+            // Despite its name, TargetIndex is the member's own slot in the entity array.
+            public NpcType NpcType => Helpers.GetNpcType(_entities.Get((int)Unit.TargetIndex));
         }
 
         public class PlayerTools : IPlayerTools
         {
+            private const short EmptyBuffSlot = 255;
+
             private readonly EliteAPI _api;
 
             public PlayerTools(EliteAPI api)
             {
                 _api = api;
             }
+
+            private EliteAPI.PlayerInfo PlayerInfo =>
+                _api.Player.GetPlayerInfo() ??
+                throw new GameStateUnavailableException("The player's record is temporarily unreadable.");
 
             public float CastPercentEx => (_api.CastBar.Percent * 100);
 
@@ -410,7 +420,9 @@ namespace MemoryAPI.Memory
             {
                 get
                 {
-                    var stats = _api.Player.Stats;
+                    // Unreadable while zoning; ZoneState waits for as long as the stats are zero.
+                    var stats = _api.Player.GetPlayerInfo()?.Stats;
+                    if (stats == null) return new Structures.PlayerStats();
 
                     return new Structures.PlayerStats()
                     {
@@ -431,7 +443,7 @@ namespace MemoryAPI.Memory
             {
                 get
                 {
-                    return _api.Player.Buffs.Select(x => (StatusEffect)x).ToArray();
+                    return PlayerInfo.Buffs.Where(x => x != EmptyBuffSlot).Select(x => (StatusEffect)x).ToArray();
                 }
             }
 
@@ -439,9 +451,9 @@ namespace MemoryAPI.Memory
 
             public Zone Zone => (Zone)_api.Player.ZoneId;
 
-            public Job Job => (Job)_api.Player.MainJob;
+            public Job Job => (Job)PlayerInfo.MainJob;
 
-            public Job SubJob => (Job)_api.Player.SubJob;
+            public Job SubJob => (Job)PlayerInfo.SubJob;
         }
 
         public class TargetTools : ITargetTools
@@ -463,6 +475,8 @@ namespace MemoryAPI.Memory
 
         public class TimerTools : ITimerTools
         {
+            private const int RecastSlots = 32;
+
             private readonly EliteAPI _api;
 
             public TimerTools(EliteAPI api)
@@ -470,12 +484,19 @@ namespace MemoryAPI.Memory
                 _api = api;
             }
 
+            /// <summary>Remaining seconds for an ability timer; zero when it is not running.</summary>
             public int GetAbilityRecast(int index)
             {
-                var ids = _api.Recast.GetAbilityIds();
-                var idx = ids.IndexOf(index);
-                var reuslt = _api.Recast.GetAbilityRecast(idx);
-                return reuslt;
+                // Timer 0 (two-hour abilities) always occupies slot 0. Any other slot
+                // reporting id 0 is simply empty.
+                if (index == 0) return _api.Recast.GetAbilityRecast(0);
+
+                for (var slot = 1; slot < RecastSlots; slot++)
+                {
+                    if (_api.Recast.GetAbilityId(slot) == index) return _api.Recast.GetAbilityRecast(slot);
+                }
+
+                return 0;
             }
 
             public int GetSpellRecast(int index)
@@ -486,43 +507,21 @@ namespace MemoryAPI.Memory
 
         public class WindowerTools : IWindowerTools
         {
-            private readonly EliteAPI _api;
+            private readonly GameInput _input;
 
-            public WindowerTools(EliteAPI api)
+            public WindowerTools(GameInput input)
             {
-                _api = api;
+                _input = input;
             }
 
             public void SendString(string stringToSend)
             {
-                _api.ThirdParty.SendString(stringToSend);
+                _input.TrySendString(stringToSend, out _);
             }
 
             public void SendKeyPress(Keys key)
             {
-                _api.ThirdParty.KeyPress(key);
-            }
-        }
-
-        public class ChatTools : IChatTools
-        {
-            private readonly EliteAPI _api;
-            public Queue<EliteAPI.ChatEntry> ChatEntries { get; set; } = new Queue<EliteAPI.ChatEntry>();
-
-            public ChatTools(EliteAPI api)
-            {
-                _api = api;
-                var timer = new PollingProcessor(QueueChatEntries);
-                timer.Start();
-            }
-
-            private void QueueChatEntries()
-            {
-                EliteAPI.ChatEntry chatEntry;
-                while ((chatEntry =  _api.Chat.GetNextChatLine()) != null)
-                {
-                    ChatEntries.Enqueue(chatEntry);
-                }
+                _input.KeyPress(key);
             }
         }
     }

@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -22,7 +22,7 @@ using EasyFarm.Classes;
 using EasyFarm.Persistence;
 using EasyFarm.UserSettings;
 using MemoryAPI;
-using Ploeh.AutoFixture;
+using AutoFixture;
 using Xunit;
 
 namespace EasyFarm.Tests.Classes
@@ -54,7 +54,7 @@ namespace EasyFarm.Tests.Classes
                 .Create();
 
             var battleAbility = fixture.Build<BattleAbility>()
-                .With(x => x.Name, null)
+                .With(x => x.Name, (string)null)
                 .Create();
 
             config.BattleLists[0].Actions.Add(battleAbility);
@@ -94,6 +94,35 @@ namespace EasyFarm.Tests.Classes
 
             // Verify outcome
             Assert.IsType<AggregateException>(result);
+
+            // Teardown
+            File.Delete(path);
+        }
+
+        /// <summary>
+        /// Profiles written by EasyFarm 1.x also contain the auto-fill command and its suggestions.
+        /// </summary>
+        [Fact]
+        public void CanLoadProfileOfPreviousVersion()
+        {
+            // Fixture setup
+            var path = FindFilePath();
+            File.WriteAllText(path, @"{""AggroFilter"":false,""BattleLists"":[{""Name"":""Battle"",""Actions"":[{
+                ""AbilityType"":2,""AutoFillCommand"":{},""Distance"":21.0,""IsEnabled"":true,""Name"":""Provoke"",
+                ""AvailableAbilities"":[{""English"":""Provoke""}],""ChatEventPeriod"":""00:00:05""}]}],
+                ""TargetedMobs"":[""Mandragora""],""ViewName"":null,""IsInDesignMode"":false}");
+
+            // Exercise system
+            var result = Serialization.Deserialize<Config>(path);
+
+            // Verify outcome
+            Assert.False(result.AggroFilter);
+            Assert.Equal("Mandragora", Assert.Single(result.TargetedMobs));
+            var action = Assert.Single(result.BattleLists["Battle"].Actions);
+            Assert.Equal("Provoke", action.Name);
+            Assert.True(action.IsEnabled);
+            Assert.Equal(TimeSpan.FromSeconds(5), action.ChatEventPeriod);
+            Assert.NotNull(action.AutoFillCommand);
 
             // Teardown
             File.Delete(path);

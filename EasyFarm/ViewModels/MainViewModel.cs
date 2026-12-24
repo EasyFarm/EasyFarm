@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -46,7 +46,7 @@ namespace EasyFarm.ViewModels
         public ObservableCollection<IViewModel> ViewModels
         {
             get { return _viewModels; }
-            set { Set(ref _viewModels, value); }
+            set { SetProperty(ref _viewModels, value); }
         }
 
         /// <summary>
@@ -55,7 +55,7 @@ namespace EasyFarm.ViewModels
         public int SelectedIndex
         {
             get { return _selectedIndex; }
-            set { Set(ref _selectedIndex, value); }
+            set { SetProperty(ref _selectedIndex, value); }
         }
     }
 }

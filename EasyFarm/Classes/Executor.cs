@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -17,7 +17,6 @@
 // ///////////////////////////////////////////////////////////////////
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using EasyFarm.Parsing;
 using EasyFarm.UserSettings;
@@ -121,15 +120,25 @@ namespace EasyFarm.Classes
             }
         }        
 
-        private bool EnsureCast(string command)
-        {            
-            var previous = _fface.Player.CastPercentEx;
-            var startTime = DateTime.Now;
-            var interval = startTime.AddSeconds(3);
+        private bool CastAbility(BattleAbility ability)
+        {
+            _fface.Windower.SendString(ability.Command);
+            TimeWaiter.Pause(100);
+            return true;
+        }
 
-            while (DateTime.Now < interval)
+        /// <summary>
+        /// Casts a spell, repeating the command until the cast bar starts to fill.
+        /// </summary>
+        /// <returns>True when the cast completed.</returns>
+        private bool CastSpell(BattleAbility ability)
+        {
+            var castMonitor = new CastMonitor(() => _fface.Player.CastPercentEx);
+            var deadline = DateTime.Now.AddSeconds(3);
+
+            while (DateTime.Now < deadline)
             {
-                while(Player.Instance.IsMoving)
+                while (Player.Instance.IsMoving && DateTime.Now < deadline)
                 {
                     Player.StopRunning(_fface);
                 }
@@ -139,55 +148,19 @@ namespace EasyFarm.Classes
                     Player.Stand(_fface);
                 }
 
+                // Chainspell casts are instant and never show on the cast bar.
                 if (_fface.Player.StatusEffects.Contains(StatusEffect.Chainspell))
                 {
-                    _fface.Windower.SendString(command);
+                    _fface.Windower.SendString(ability.Command);
+                    TimeWaiter.Pause(2000);
                     return true;
-                }                             
-
-                if (Math.Abs(previous - _fface.Player.CastPercentEx) > .5) return true;
-                _fface.Windower.SendString(command);
-                TimeWaiter.Pause(500);
-            }
-
-            return false;
-        }
-
-        private bool MonitorCast()
-        {
-            var prior = _fface.Player.CastPercentEx;
-
-            var stopwatch = new Stopwatch();
-
-            while (stopwatch.Elapsed.TotalSeconds < 2)
-            {
-                if (Math.Abs(prior - _fface.Player.CastPercentEx) < .5)
-                {
-                    if (!stopwatch.IsRunning) stopwatch.Start();
-                }
-                else
-                {
-                    stopwatch.Reset();
                 }
 
-                prior = _fface.Player.CastPercentEx;
-
-                TimeWaiter.Pause(100);
+                var previous = _fface.Player.CastPercentEx;
+                _fface.Windower.SendString(ability.Command);
+                if (castMonitor.WaitForStart(previous, TimeSpan.FromMilliseconds(500))) return castMonitor.WaitForEnd();
             }
 
-            return Math.Abs(prior - 100) < .5;
-        }
-
-        private bool CastAbility(BattleAbility ability)
-        {
-            _fface.Windower.SendString(ability.Command);
-            TimeWaiter.Pause(100);
-            return true;
-        }
-
-        private bool CastSpell(BattleAbility ability)
-        {
-            if (EnsureCast(ability.Command)) return MonitorCast();
             return false;
         }
     }

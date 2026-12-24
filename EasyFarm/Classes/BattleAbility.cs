@@ -1,4 +1,4 @@
-﻿// ///////////////////////////////////////////////////////////////////
+// ///////////////////////////////////////////////////////////////////
 // This file is a part of EasyFarm for Final Fantasy XI
 // Copyright (C) 2013-2017 Mykezero
 // 
@@ -26,9 +26,10 @@ using System.Xml.Serialization;
 using EasyFarm.Handlers;
 using EasyFarm.Parsing;
 using EasyFarm.UserSettings;
-using GalaSoft.MvvmLight.Command;
-using GalaSoft.MvvmLight;
+using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.ComponentModel;
 using MahApps.Metro.Controls;
+using Newtonsoft.Json;
 
 namespace EasyFarm.Classes
 {
@@ -208,7 +209,7 @@ namespace EasyFarm.Classes
         /// </summary>
         public BattleAbility()
         {
-            AutoFillCommand = new RelayCommand(async () => await AutoFill());
+            AutoFillCommand = new AsyncRelayCommand(AutoFill);
         }
 
         /// <summary>
@@ -224,7 +225,7 @@ namespace EasyFarm.Classes
         public AbilityType AbilityType
         {
             get { return _abilityType; }
-            set { Set(ref _abilityType, value); }
+            set { SetProperty(ref _abilityType, value); }
         }
 
         /// <summary>
@@ -233,14 +234,15 @@ namespace EasyFarm.Classes
         /// </summary>
         // Delegate Commands cannot be serialized.
         [XmlIgnore]
-        public RelayCommand AutoFillCommand { get; set; }
+        [JsonIgnore]
+        public IAsyncRelayCommand AutoFillCommand { get; }
 
         public double Distance
         {
             get { return _distance; }
             set
             {
-                Set(ref _distance, (int)value);
+                SetProperty(ref _distance, (int)value);
                 AppServices.InformUser("Distance set to {0}.", _distance);
             }
         }
@@ -248,7 +250,7 @@ namespace EasyFarm.Classes
         public bool IsEnabled
         {
             get { return _isEnabled; }
-            set { Set(ref _isEnabled, value); }
+            set { SetProperty(ref _isEnabled, value); }
         }
 
         /// <summary>
@@ -261,8 +263,8 @@ namespace EasyFarm.Classes
             get { return _name; }
             set
             {
-                Set(ref _name, value);
-                RaisePropertyChanged(nameof(AvailableAbilities));
+                SetProperty(ref _name, value);
+                OnPropertyChanged(nameof(AvailableAbilities));
             }
         }
         public int PlayerLowerHealth
@@ -270,7 +272,7 @@ namespace EasyFarm.Classes
             get { return _playerLowerHealth; }
             set
             {
-                Set(ref _playerLowerHealth, value);
+                SetProperty(ref _playerLowerHealth, value);
                 AppServices.InformUser("Lower health set to {0}.", _playerLowerHealth);
             }
         }
@@ -280,7 +282,7 @@ namespace EasyFarm.Classes
             get { return _playerUpperHealth; }
             set
             {
-                Set(ref _playerUpperHealth, value);
+                SetProperty(ref _playerUpperHealth, value);
                 AppServices.InformUser("Upper health set to {0}.", _playerUpperHealth);
             }
         }
@@ -291,12 +293,12 @@ namespace EasyFarm.Classes
         public int Recast
         {
             get { return _recast; }
-            set { Set(ref _recast, value); }
+            set { SetProperty(ref _recast, value); }
         }
         public string StatusEffect
         {
             get { return _statusEffect; }
-            set { Set(ref _statusEffect, value); }
+            set { SetProperty(ref _statusEffect, value); }
         }
 
         public int TargetLowerHealth
@@ -304,7 +306,7 @@ namespace EasyFarm.Classes
             get { return _targetLowerHealth; }
             set
             {
-                Set(ref _targetLowerHealth, value);
+                SetProperty(ref _targetLowerHealth, value);
                 AppServices.InformUser("Lower health set to {0}.", _targetLowerHealth);
             }
         }
@@ -312,7 +314,7 @@ namespace EasyFarm.Classes
         public string TargetName
         {
             get { return _targetName; }
-            set { Set(ref _targetName, value); }
+            set { SetProperty(ref _targetName, value); }
         }
 
         public int TargetUpperHealth
@@ -320,7 +322,7 @@ namespace EasyFarm.Classes
             get { return _targetUpperHealth; }
             set
             {
-                Set(ref _targetUpperHealth, value);
+                SetProperty(ref _targetUpperHealth, value);
                 AppServices.InformUser("Upper health set to {0}.", _targetUpperHealth);
             }
         }
@@ -330,7 +332,7 @@ namespace EasyFarm.Classes
             get { return _mpReserveLow; }
             set
             {
-                Set(ref _mpReserveLow, value);
+                SetProperty(ref _mpReserveLow, value);
                 AppServices.InformUser($"MP range set {_mpReserveLow} TO {_mpReserveHigh}.");
             }
         }
@@ -340,7 +342,7 @@ namespace EasyFarm.Classes
             get { return _mpReserveHigh; }
             set
             {
-                Set(ref _mpReserveHigh, value);
+                SetProperty(ref _mpReserveHigh, value);
                 AppServices.InformUser($"MP range set {_mpReserveLow} TO {_mpReserveHigh}.");
             }
         }
@@ -350,7 +352,7 @@ namespace EasyFarm.Classes
             get { return _tpReserveLow; }
             set
             {
-                Set(ref _tpReserveLow, value);
+                SetProperty(ref _tpReserveLow, value);
                 AppServices.InformUser($"TP range set {_tpReserveLow} TO {_tpReserveHigh}.");
             }
         }
@@ -360,7 +362,7 @@ namespace EasyFarm.Classes
             get { return _tpReserveHigh; }
             set
             {
-                Set(ref _tpReserveHigh, value);
+                SetProperty(ref _tpReserveHigh, value);
                 AppServices.InformUser($"TP range set {_tpReserveLow} TO {_tpReserveHigh}.");
             }
         }
@@ -370,7 +372,7 @@ namespace EasyFarm.Classes
             get { return _resummonIfHpLow; }
             set
             {
-                Set(ref _resummonIfHpLow, value);
+                SetProperty(ref _resummonIfHpLow, value);
                 if (value)
                 {
                     AppServices.InformUser($"Resummon if HP is low turned on.");
@@ -387,7 +389,7 @@ namespace EasyFarm.Classes
             get { return _resummonIfMpLow; }
             set
             {
-                Set(ref _resummonIfMpLow, value);
+                SetProperty(ref _resummonIfMpLow, value);
                 if (value)
                 {
                     AppServices.InformUser($"Resummon if MP is low turned on.");
@@ -405,7 +407,7 @@ namespace EasyFarm.Classes
             get { return _resummonHpLow; }
             set
             {
-                Set(ref _resummonHpLow, value);
+                SetProperty(ref _resummonHpLow, value);
                 AppServices.InformUser($"Resummon HP Range set {_resummonHpLow} TO {_resummonHpHigh}.");
             }
         }
@@ -415,7 +417,7 @@ namespace EasyFarm.Classes
             get { return _resummonHpHigh; }
             set
             {
-                Set(ref _resummonHpHigh, value);
+                SetProperty(ref _resummonHpHigh, value);
                 AppServices.InformUser($"Resummon HP Range set {_resummonHpLow} TO {_resummonHpHigh}.");
             }
         }
@@ -425,7 +427,7 @@ namespace EasyFarm.Classes
             get { return _resummonMpLow; }
             set
             {
-                Set(ref _resummonMpLow, value);
+                SetProperty(ref _resummonMpLow, value);
                 AppServices.InformUser($"Resummon MP Range set {_resummonMpLow} TO {_resummonMpHigh}.");
             }
         }
@@ -435,7 +437,7 @@ namespace EasyFarm.Classes
             get { return _resummonMpHigh; }
             set
             {
-                Set(ref _resummonMpHigh, value);
+                SetProperty(ref _resummonMpHigh, value);
                 AppServices.InformUser($"Resummon MP Range set {_resummonMpLow} TO {_resummonMpHigh}.");
             }
         }
@@ -443,7 +445,7 @@ namespace EasyFarm.Classes
         public bool TriggerOnEffectPresent
         {
             get { return _triggerOnEffectPresent; }
-            set { Set(ref _triggerOnEffectPresent, value); }
+            set { SetProperty(ref _triggerOnEffectPresent, value); }
         }
         /// <summary>
         ///     The maximum limit of times this move can be used in battle.
@@ -451,7 +453,7 @@ namespace EasyFarm.Classes
         public int UsageLimit
         {
             get { return _usageLimit; }
-            set { Set(ref _usageLimit, value); }
+            set { SetProperty(ref _usageLimit, value); }
         }
         /// <summary>
         ///     The number of times this move has been used.
@@ -459,45 +461,46 @@ namespace EasyFarm.Classes
         public int Usages
         {
             get { return _usages; }
-            set { Set(ref _usages, value); }
+            set { SetProperty(ref _usages, value); }
         }
 
         public int Index
         {
             get { return _index; }
-            set { Set(ref _index, value); }
+            set { SetProperty(ref _index, value); }
         }
 
         public int Id
         {
             get { return _id; }
-            set { Set(ref _id, value); }
+            set { SetProperty(ref _id, value); }
         }
 
         public int MpCost
         {
             get { return _mpCost; }
-            set { Set(ref _mpCost, value); }
+            set { SetProperty(ref _mpCost, value); }
         }
 
         public int TpCost
         {
             get { return _tpCost; }
-            set { Set(ref _tpCost, value); }
+            set { SetProperty(ref _tpCost, value); }
         }
 
         public string Command
         {
             get { return _command; }
-            set { Set(ref _command, value); }
+            set { SetProperty(ref _command, value); }
         }
 
         public TargetType TargetType
         {
             get { return _targetType; }
-            set { Set(ref _targetType, value); }
+            set { SetProperty(ref _targetType, value); }
         }
 
+        [JsonIgnore]
         public ObservableCollection<Ability> AvailableAbilities
         {
             get
@@ -516,13 +519,13 @@ namespace EasyFarm.Classes
         public string ChatEvent
         {
             get { return _chatEvent; }
-            set { Set(ref _chatEvent, value); }
+            set { SetProperty(ref _chatEvent, value); }
         }
 
         public TimeSpan? ChatEventPeriod
         {
             get { return _chatEventPeriod; }
-            set { Set(ref _chatEventPeriod, value ?? default(TimeSpan)); }
+            set { SetProperty(ref _chatEventPeriod, value ?? default(TimeSpan)); }
         }
 
         /// <summary>

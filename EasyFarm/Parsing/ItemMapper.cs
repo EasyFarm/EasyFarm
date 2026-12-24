@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using EliteMMO.API;
+using FFXI.Memory;
 
 namespace EasyFarm.Parsing
 {
