@@ -1,6 +1,12 @@
 <Solution>
-  <Project Path="EasyFarm/EasyFarm.csproj" />
-  <Project Path="MemoryAPI/MemoryAPI.csproj" />
-  <Project Path="EasyFarm.Tests/EasyFarm.Tests.csproj" />
-  <Project Path="../FFXI.Memory/FFXI.Memory.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/EasyFarm/EasyFarm.csproj" />
+    <Project Path="src/MemoryAPI/MemoryAPI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EasyFarm.Tests/EasyFarm.Tests.csproj" />
+  </Folder>
+  <Folder Name="/dependencies/">
+    <Project Path="../FFXI.Memory/FFXI.Memory.csproj" />
+  </Folder>
 </Solution>

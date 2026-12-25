@@ -52,6 +52,13 @@ Anyone can contribute to the project. Do your best to test the code, and I'll ad
 
 I'm not strict when it comes to program design or automated testing; code quality and test coverage can be improved over time. I welcome anyone to contribute to the project no matter what level of experience.
 
+#### Repository Layout
+* `src/EasyFarm/` - the WPF application
+* `src/MemoryAPI/` - the game access used by the application, on top of FFXI.Memory
+* `tests/EasyFarm.Tests/` - automated tests
+* `WindowerAddon/` - the chat addon for Windower
+* [CHANGELOG.md](CHANGELOG.md) and [TODO.md](TODO.md) - what changed and what is planned
+
 #### Building The Project
 Install the .NET 10 SDK and clone FFXI.Memory next to this repository:
 

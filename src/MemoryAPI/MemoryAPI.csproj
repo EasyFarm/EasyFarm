@@ -6,7 +6,7 @@
 
   <ItemGroup>
     <!-- Expects the FFXI.Memory repository to be cloned beside EasyFarm. -->
-    <ProjectReference Include="..\..\FFXI.Memory\FFXI.Memory.csproj" />
+    <ProjectReference Include="..\..\..\FFXI.Memory\FFXI.Memory.csproj" />
   </ItemGroup>
 
 </Project>

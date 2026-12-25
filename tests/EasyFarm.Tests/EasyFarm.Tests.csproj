@@ -13,8 +13,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\EasyFarm\EasyFarm.csproj" />
-    <ProjectReference Include="..\MemoryAPI\MemoryAPI.csproj" />
+    <ProjectReference Include="..\..\src\EasyFarm\EasyFarm.csproj" />
+    <ProjectReference Include="..\..\src\MemoryAPI\MemoryAPI.csproj" />
   </ItemGroup>
 
 </Project>

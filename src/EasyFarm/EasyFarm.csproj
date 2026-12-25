@@ -7,7 +7,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <StartupObject>EasyFarm.App</StartupObject>
     <ApplicationIcon>trayicon.ico</ApplicationIcon>
-    <ApplicationManifest>Properties\app.manifest</ApplicationManifest>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <Description>A general purpose farming tool for Final Fantasy XI.</Description>
   </PropertyGroup>
 
@@ -25,7 +25,7 @@
 
   <ItemGroup>
     <None Update="NLog.config" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\WindowerAddon\**\*.lua" LinkBase="addons" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\WindowerAddon\**\*.lua" LinkBase="addons" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
